@@ -3,40 +3,133 @@ import { Link } from "react-router";
 import { useItems } from "../hooks/useItems";
 import type { Make } from "../types/vehicle";
 
-const ALPHABETS: string[] = [
+const POPULAR_BRANDS: string[] = [
   "ALL",
-  "A",
-  "B",
-  "C",
-  "D",
-  "F",
-  "G",
-  "H",
-  "J",
-  "K",
-  "L",
-  "M",
-  "N",
-  "P",
-  "R",
-  "S",
-  "T",
-  "V",
+  "TOYOTA",
+  "HONDA",
+  "BMW",
+  "MERCEDES-BENZ",
+  "TESLA",
+  "FORD",
+  "NISSAN",
+  "MAZDA",
+  "AUDI",
+  "PORSCHE",
+  "FERRARI",
+  "LAMBORGHINI",
 ];
+
+const CAR_IMAGES: string[] = [
+  "https://images.unsplash.com/photo-1503376780353-7e6692767b70?auto=format&fit=crop&w=600&q=80",
+  "https://images.unsplash.com/photo-1555215695-3004980ad54e?auto=format&fit=crop&w=600&q=80",
+  "https://images.unsplash.com/photo-1542362567-b07e54358753?auto=format&fit=crop&w=600&q=80",
+  "https://images.unsplash.com/photo-1583121274602-3e2820c69888?auto=format&fit=crop&w=600&q=80",
+  "https://images.unsplash.com/photo-1617788138017-80ad40651399?auto=format&fit=crop&w=600&q=80",
+  "https://images.unsplash.com/photo-1494976388531-d1058494cdd8?auto=format&fit=crop&w=600&q=80",
+  "https://images.unsplash.com/photo-1552519507-da3b142c6e3d?auto=format&fit=crop&w=600&q=80",
+  "https://images.unsplash.com/photo-1544636331-e26879cd4d9b?auto=format&fit=crop&w=600&q=80",
+];
+
+function getCarImage(make: Make): string {
+  const name = make.MakeName.toUpperCase();
+  if (name.includes("TESLA") || name.includes("ELECTRIC") || name.includes("LUCID") || name.includes("BYD") || name.includes("POLESTAR")) {
+    return "https://images.unsplash.com/photo-1617788138017-80ad40651399?auto=format&fit=crop&w=600&q=80";
+  }
+  if (name.includes("FERRARI") || name.includes("LAMBORGHINI") || name.includes("MCLAREN") || name.includes("BUGATTI") || name.includes("PAGANI")) {
+    return "https://images.unsplash.com/photo-1583121274602-3e2820c69888?auto=format&fit=crop&w=600&q=80";
+  }
+  if (name.includes("PORSCHE") || name.includes("ASTON MARTIN") || name.includes("MASERATI")) {
+    return "https://images.unsplash.com/photo-1503376780353-7e6692767b70?auto=format&fit=crop&w=600&q=80";
+  }
+  if (name.includes("BMW") || name.includes("MERCEDES") || name.includes("AUDI") || name.includes("LEXUS")) {
+    return "https://images.unsplash.com/photo-1555215695-3004980ad54e?auto=format&fit=crop&w=600&q=80";
+  }
+  if (name.includes("FORD") || name.includes("CHEVROLET") || name.includes("DODGE") || name.includes("SHELBY")) {
+    return "https://images.unsplash.com/photo-1494976388531-d1058494cdd8?auto=format&fit=crop&w=600&q=80";
+  }
+  return CAR_IMAGES[make.MakeId % CAR_IMAGES.length];
+}
+
+function getExtraCategories(make: Make): string[] {
+  const name = make.MakeName.toUpperCase();
+  const tags: string[] = [make.VehicleTypeName];
+
+  if (
+    name.includes("TESLA") ||
+    name.includes("ELECTRIC") ||
+    name.includes("EV") ||
+    name.includes("LUCID") ||
+    name.includes("BYD") ||
+    name.includes("POLESTAR") ||
+    name.includes("ZEEKR") ||
+    name.includes("FISKER")
+  ) {
+    tags.push("Electric / EV");
+  } else if (
+    name.includes("FERRARI") ||
+    name.includes("LAMBORGHINI") ||
+    name.includes("PORSCHE") ||
+    name.includes("MCLAREN") ||
+    name.includes("BUGATTI") ||
+    name.includes("ASTON MARTIN") ||
+    name.includes("KOENIGSEGG") ||
+    name.includes("PAGANI") ||
+    name.includes("LOTUS")
+  ) {
+    tags.push("Supercar / Sport");
+  } else if (
+    name.includes("MERCEDES") ||
+    name.includes("BMW") ||
+    name.includes("AUDI") ||
+    name.includes("LEXUS") ||
+    name.includes("ROLLS-ROYCE") ||
+    name.includes("BENTLEY") ||
+    name.includes("JAGUAR") ||
+    name.includes("CADILLAC") ||
+    name.includes("GENESIS")
+  ) {
+    tags.push("Luxury");
+  } else if (
+    name.includes("1955") ||
+    name.includes("VINTAGE") ||
+    name.includes("CLASSIC") ||
+    name.includes("HERITAGE") ||
+    name.includes("DELOREAN") ||
+    name.includes("DATSUN")
+  ) {
+    tags.push("Classic / Heritage");
+  } else if (
+    name.includes("TOYOTA") ||
+    name.includes("HONDA") ||
+    name.includes("NISSAN") ||
+    name.includes("MAZDA") ||
+    name.includes("SUBARU") ||
+    name.includes("MITSUBISHI") ||
+    name.includes("SUZUKI") ||
+    name.includes("HYUNDAI") ||
+    name.includes("KIA")
+  ) {
+    tags.push("Asian Auto");
+  } else {
+    tags.push("Global Brand");
+  }
+
+  return tags;
+}
 
 function ItemsPage() {
   const { data, isPending, isError, error, refetch, isFetching } = useItems();
   const [searchTerm, setSearchTerm] = useState<string>("");
-  const [selectedLetter, setSelectedLetter] = useState<string>("ALL");
+  const [selectedBrand, setSelectedBrand] = useState<string>("ALL");
 
   const filteredMakes: Make[] = (data ?? []).filter((make: Make) => {
     const matchesSearch = make.MakeName.toLowerCase().includes(
       searchTerm.toLowerCase()
     );
-    const matchesLetter =
-      selectedLetter === "ALL" ||
-      make.MakeName.toUpperCase().startsWith(selectedLetter);
-    return matchesSearch && matchesLetter;
+    const matchesBrand =
+      selectedBrand === "ALL" ||
+      make.MakeName.toUpperCase() === selectedBrand;
+    return matchesSearch && matchesBrand;
   });
 
   return (
@@ -94,22 +187,27 @@ function ItemsPage() {
             </div>
           </div>
 
-          {/* Quick Alphabet Filter */}
-          <div className="mt-6 flex flex-wrap gap-1.5">
-            {ALPHABETS.map((letter: string) => (
-              <button
-                key={letter}
-                type="button"
-                onClick={() => setSelectedLetter(letter)}
-                className={`btn btn-xs sm:btn-sm ${
-                  selectedLetter === letter
-                    ? "btn-primary"
-                    : "btn-ghost bg-base-100 border border-base-300"
-                }`}
-              >
-                {letter}
-              </button>
-            ))}
+          {/* Popular Car Brand Filter */}
+          <div className="mt-6">
+            <p className="text-xs font-bold uppercase tracking-wider text-base-content/60 mb-2.5">
+              Filter by Popular Brand:
+            </p>
+            <div className="flex flex-wrap gap-2">
+              {POPULAR_BRANDS.map((brand: string) => (
+                <button
+                  key={brand}
+                  type="button"
+                  onClick={() => setSelectedBrand(brand)}
+                  className={`btn btn-xs sm:btn-sm rounded-full ${
+                    selectedBrand === brand
+                      ? "btn-primary shadow-xs"
+                      : "btn-ghost bg-base-100 border border-base-300 hover:border-primary/50"
+                  }`}
+                >
+                  {brand === "ALL" ? "All Brands" : brand}
+                </button>
+              ))}
+            </div>
           </div>
         </div>
       </div>
@@ -121,16 +219,14 @@ function ItemsPage() {
             {Array.from({ length: 8 }).map((_, index: number) => (
               <div
                 key={index}
-                className="card bg-base-100 border border-base-300 shadow-sm p-6"
+                className="card bg-base-100 border border-base-300 shadow-sm overflow-hidden"
               >
-                <div className="flex items-center gap-3 mb-4">
-                  <div className="skeleton w-12 h-12 rounded-xl shrink-0"></div>
-                  <div className="w-full space-y-2">
-                    <div className="skeleton h-5 w-3/4"></div>
-                    <div className="skeleton h-3 w-1/2"></div>
-                  </div>
+                <div className="skeleton h-40 w-full rounded-none"></div>
+                <div className="p-5 space-y-3">
+                  <div className="skeleton h-5 w-3/4"></div>
+                  <div className="skeleton h-4 w-1/2"></div>
+                  <div className="skeleton h-9 w-full mt-2"></div>
                 </div>
-                <div className="skeleton h-9 w-full mt-2"></div>
               </div>
             ))}
           </div>
@@ -167,12 +263,12 @@ function ItemsPage() {
                 )}
               </div>
 
-              {(searchTerm || selectedLetter !== "ALL") && (
+              {(searchTerm || selectedBrand !== "ALL") && (
                 <button
                   type="button"
                   onClick={() => {
                     setSearchTerm("");
-                    setSelectedLetter("ALL");
+                    setSelectedBrand("ALL");
                   }}
                   className="btn btn-ghost btn-xs text-primary"
                 >
@@ -186,57 +282,77 @@ function ItemsPage() {
                 <div className="text-4xl mb-3">🚘</div>
                 <p className="text-lg font-bold">No manufacturers found</p>
                 <p className="text-sm text-base-content/60 mt-1">
-                  Try clearing your search or selecting another starting letter.
+                  Try clearing your search or selecting All Brands.
                 </p>
               </div>
             ) : (
               <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">
-                {filteredMakes.map((make: Make) => (
-                  <div
-                    key={`${make.MakeId}-${make.VehicleTypeId}`}
-                    className="card bg-base-100 border border-base-300 shadow-sm hover:shadow-xl hover:-translate-y-1 transition-all duration-200 overflow-hidden group"
-                  >
-                    {/* Top Accent Bar */}
-                    <div className="h-1.5 w-full bg-linear-to-r from-primary to-secondary"></div>
-
-                    <div className="card-body p-5">
-                      <div className="flex items-start gap-3.5">
-                        {/* Brand Monogram Badge */}
-                        <div className="w-12 h-12 rounded-xl bg-primary/10 text-primary font-extrabold text-lg flex items-center justify-center shrink-0 group-hover:bg-primary group-hover:text-primary-content transition-colors">
-                          {make.MakeName.slice(0, 2)}
-                        </div>
-
-                        <div className="min-w-0 flex-1">
-                          <span className="badge badge-ghost badge-xs font-mono mb-1">
-                            #{make.MakeId}
-                          </span>
+                {filteredMakes.map((make: Make) => {
+                  const categories = getExtraCategories(make);
+                  return (
+                    <div
+                      key={`${make.MakeId}-${make.VehicleTypeId}`}
+                      className="card bg-base-100 border border-base-300 shadow-sm hover:shadow-xl hover:-translate-y-1 transition-all duration-200 overflow-hidden group"
+                    >
+                      {/* Car Image Header */}
+                      <figure className="relative h-40 w-full bg-base-300 overflow-hidden">
+                        <img
+                          src={getCarImage(make)}
+                          alt={make.MakeName}
+                          loading="lazy"
+                          className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                        />
+                        <div className="absolute inset-0 bg-linear-to-t from-black/65 via-black/15 to-transparent"></div>
+                        <span className="badge badge-neutral badge-sm font-mono absolute top-3 right-3 shadow-xs">
+                          #{make.MakeId}
+                        </span>
+                        <div className="absolute bottom-3 left-3.5 right-3.5 flex items-center gap-2.5">
+                          <div className="w-9 h-9 rounded-lg bg-primary text-primary-content font-extrabold text-sm flex items-center justify-center shrink-0 shadow-sm">
+                            {make.MakeName.slice(0, 2)}
+                          </div>
                           <h2
-                            className="font-bold text-base leading-snug line-clamp-2"
+                            className="font-bold text-base text-white leading-tight line-clamp-1 drop-shadow-xs"
                             title={make.MakeName}
                           >
                             {make.MakeName}
                           </h2>
                         </div>
-                      </div>
+                      </figure>
 
-                      <div className="mt-3 pt-3 border-t border-base-200 flex items-center justify-between text-xs text-base-content/70">
-                        <span>Category</span>
-                        <span className="badge badge-outline badge-sm">
-                          {make.VehicleTypeName}
-                        </span>
-                      </div>
+                      <div className="card-body p-4">
+                        {/* Diverse Categories */}
+                        <div>
+                          <span className="text-[11px] font-semibold uppercase tracking-wider text-base-content/50 block mb-1.5">
+                            Categories
+                          </span>
+                          <div className="flex flex-wrap gap-1.5">
+                            {categories.map((cat: string, idx: number) => (
+                              <span
+                                key={cat}
+                                className={`badge badge-sm ${
+                                  idx === 0
+                                    ? "badge-outline"
+                                    : "badge-primary badge-soft font-medium"
+                                }`}
+                              >
+                                {cat}
+                              </span>
+                            ))}
+                          </div>
+                        </div>
 
-                      <div className="card-actions mt-4">
-                        <Link
-                          to={`/makes/${make.MakeId}`}
-                          className="btn btn-primary btn-sm w-full group-hover:brightness-110"
-                        >
-                          Explore Models →
-                        </Link>
+                        <div className="card-actions mt-4 pt-3 border-t border-base-200">
+                          <Link
+                            to={`/makes/${make.MakeId}`}
+                            className="btn btn-primary btn-sm w-full group-hover:brightness-110"
+                          >
+                            Explore Models →
+                          </Link>
+                        </div>
                       </div>
                     </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             )}
           </>
