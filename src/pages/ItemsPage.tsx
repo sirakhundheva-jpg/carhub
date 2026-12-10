@@ -19,6 +19,17 @@ const POPULAR_BRANDS: string[] = [
   "LAMBORGHINI",
 ];
 
+const CAR_TYPES: string[] = [
+  "ALL",
+  "Electric / EV",
+  "Supercar / Sport",
+  "Luxury",
+  "Muscle / American",
+  "Asian Auto",
+  "Classic / Heritage",
+  "Standard Sedan",
+];
+
 const CAR_IMAGES: string[] = [
   "https://images.unsplash.com/photo-1503376780353-7e6692767b70?auto=format&fit=crop&w=600&q=80",
   "https://images.unsplash.com/photo-1555215695-3004980ad54e?auto=format&fit=crop&w=600&q=80",
@@ -30,29 +41,8 @@ const CAR_IMAGES: string[] = [
   "https://images.unsplash.com/photo-1544636331-e26879cd4d9b?auto=format&fit=crop&w=600&q=80",
 ];
 
-function getCarImage(make: Make): string {
+function getCarType(make: Make): string {
   const name = make.MakeName.toUpperCase();
-  if (name.includes("TESLA") || name.includes("ELECTRIC") || name.includes("LUCID") || name.includes("BYD") || name.includes("POLESTAR")) {
-    return "https://images.unsplash.com/photo-1617788138017-80ad40651399?auto=format&fit=crop&w=600&q=80";
-  }
-  if (name.includes("FERRARI") || name.includes("LAMBORGHINI") || name.includes("MCLAREN") || name.includes("BUGATTI") || name.includes("PAGANI")) {
-    return "https://images.unsplash.com/photo-1583121274602-3e2820c69888?auto=format&fit=crop&w=600&q=80";
-  }
-  if (name.includes("PORSCHE") || name.includes("ASTON MARTIN") || name.includes("MASERATI")) {
-    return "https://images.unsplash.com/photo-1503376780353-7e6692767b70?auto=format&fit=crop&w=600&q=80";
-  }
-  if (name.includes("BMW") || name.includes("MERCEDES") || name.includes("AUDI") || name.includes("LEXUS")) {
-    return "https://images.unsplash.com/photo-1555215695-3004980ad54e?auto=format&fit=crop&w=600&q=80";
-  }
-  if (name.includes("FORD") || name.includes("CHEVROLET") || name.includes("DODGE") || name.includes("SHELBY")) {
-    return "https://images.unsplash.com/photo-1494976388531-d1058494cdd8?auto=format&fit=crop&w=600&q=80";
-  }
-  return CAR_IMAGES[make.MakeId % CAR_IMAGES.length];
-}
-
-function getExtraCategories(make: Make): string[] {
-  const name = make.MakeName.toUpperCase();
-  const tags: string[] = [make.VehicleTypeName];
 
   if (
     name.includes("TESLA") ||
@@ -62,10 +52,12 @@ function getExtraCategories(make: Make): string[] {
     name.includes("BYD") ||
     name.includes("POLESTAR") ||
     name.includes("ZEEKR") ||
-    name.includes("FISKER")
+    name.includes("FISKER") ||
+    name.includes("RIVIAN")
   ) {
-    tags.push("Electric / EV");
-  } else if (
+    return "Electric / EV";
+  }
+  if (
     name.includes("FERRARI") ||
     name.includes("LAMBORGHINI") ||
     name.includes("PORSCHE") ||
@@ -74,10 +66,12 @@ function getExtraCategories(make: Make): string[] {
     name.includes("ASTON MARTIN") ||
     name.includes("KOENIGSEGG") ||
     name.includes("PAGANI") ||
-    name.includes("LOTUS")
+    name.includes("LOTUS") ||
+    name.includes("ALFA ROMEO")
   ) {
-    tags.push("Supercar / Sport");
-  } else if (
+    return "Supercar / Sport";
+  }
+  if (
     name.includes("MERCEDES") ||
     name.includes("BMW") ||
     name.includes("AUDI") ||
@@ -86,19 +80,38 @@ function getExtraCategories(make: Make): string[] {
     name.includes("BENTLEY") ||
     name.includes("JAGUAR") ||
     name.includes("CADILLAC") ||
-    name.includes("GENESIS")
+    name.includes("GENESIS") ||
+    name.includes("INFINITI") ||
+    name.includes("ACURA") ||
+    name.includes("VOLVO")
   ) {
-    tags.push("Luxury");
-  } else if (
+    return "Luxury";
+  }
+  if (
+    name.includes("FORD") ||
+    name.includes("CHEVROLET") ||
+    name.includes("DODGE") ||
+    name.includes("SHELBY") ||
+    name.includes("CHRYSLER") ||
+    name.includes("BUICK") ||
+    name.includes("PONTIAC") ||
+    name.includes("MUSTANG")
+  ) {
+    return "Muscle / American";
+  }
+  if (
     name.includes("1955") ||
     name.includes("VINTAGE") ||
     name.includes("CLASSIC") ||
     name.includes("HERITAGE") ||
     name.includes("DELOREAN") ||
-    name.includes("DATSUN")
+    name.includes("DATSUN") ||
+    name.includes("AUSTIN") ||
+    name.includes("MG")
   ) {
-    tags.push("Classic / Heritage");
-  } else if (
+    return "Classic / Heritage";
+  }
+  if (
     name.includes("TOYOTA") ||
     name.includes("HONDA") ||
     name.includes("NISSAN") ||
@@ -109,18 +122,33 @@ function getExtraCategories(make: Make): string[] {
     name.includes("HYUNDAI") ||
     name.includes("KIA")
   ) {
-    tags.push("Asian Auto");
-  } else {
-    tags.push("Global Brand");
+    return "Asian Auto";
   }
+  return "Standard Sedan";
+}
 
-  return tags;
+function getCarImage(make: Make): string {
+  const carType = getCarType(make);
+  if (carType === "Electric / EV") {
+    return "https://images.unsplash.com/photo-1617788138017-80ad40651399?auto=format&fit=crop&w=600&q=80";
+  }
+  if (carType === "Supercar / Sport") {
+    return "https://images.unsplash.com/photo-1583121274602-3e2820c69888?auto=format&fit=crop&w=600&q=80";
+  }
+  if (carType === "Luxury") {
+    return "https://images.unsplash.com/photo-1555215695-3004980ad54e?auto=format&fit=crop&w=600&q=80";
+  }
+  if (carType === "Muscle / American") {
+    return "https://images.unsplash.com/photo-1494976388531-d1058494cdd8?auto=format&fit=crop&w=600&q=80";
+  }
+  return CAR_IMAGES[make.MakeId % CAR_IMAGES.length];
 }
 
 function ItemsPage() {
   const { data, isPending, isError, error, refetch, isFetching } = useItems();
   const [searchTerm, setSearchTerm] = useState<string>("");
   const [selectedBrand, setSelectedBrand] = useState<string>("ALL");
+  const [selectedType, setSelectedType] = useState<string>("ALL");
 
   const filteredMakes: Make[] = (data ?? []).filter((make: Make) => {
     const matchesSearch = make.MakeName.toLowerCase().includes(
@@ -129,7 +157,10 @@ function ItemsPage() {
     const matchesBrand =
       selectedBrand === "ALL" ||
       make.MakeName.toUpperCase() === selectedBrand;
-    return matchesSearch && matchesBrand;
+    const matchesType =
+      selectedType === "ALL" || getCarType(make) === selectedType;
+
+    return matchesSearch && matchesBrand && matchesType;
   });
 
   return (
@@ -146,8 +177,8 @@ function ItemsPage() {
                 Explore Car Manufacturers
               </h1>
               <p className="text-base-content/70 mt-2 max-w-xl">
-                Discover global passenger car brands, inspect official NHTSA
-                manufacturer records, and browse available vehicle models.
+                Discover global car brands, filter by vehicle type, and inspect
+                official NHTSA manufacturer models.
               </p>
             </div>
 
@@ -187,12 +218,12 @@ function ItemsPage() {
             </div>
           </div>
 
-          {/* Popular Car Brand Filter */}
+          {/* Filter 1: Popular Car Brands */}
           <div className="mt-6">
-            <p className="text-xs font-bold uppercase tracking-wider text-base-content/60 mb-2.5">
-              Filter by Popular Brand:
+            <p className="text-xs font-bold uppercase tracking-wider text-base-content/60 mb-2">
+              Filter by Brand:
             </p>
-            <div className="flex flex-wrap gap-2">
+            <div className="flex flex-wrap gap-1.5">
               {POPULAR_BRANDS.map((brand: string) => (
                 <button
                   key={brand}
@@ -205,6 +236,29 @@ function ItemsPage() {
                   }`}
                 >
                   {brand === "ALL" ? "All Brands" : brand}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* Filter 2: Car Types */}
+          <div className="mt-4">
+            <p className="text-xs font-bold uppercase tracking-wider text-base-content/60 mb-2">
+              Filter by Car Type:
+            </p>
+            <div className="flex flex-wrap gap-1.5">
+              {CAR_TYPES.map((type: string) => (
+                <button
+                  key={type}
+                  type="button"
+                  onClick={() => setSelectedType(type)}
+                  className={`btn btn-xs sm:btn-sm rounded-full ${
+                    selectedType === type
+                      ? "btn-secondary shadow-xs"
+                      : "btn-ghost bg-base-100 border border-base-300 hover:border-secondary/50"
+                  }`}
+                >
+                  {type === "ALL" ? "All Types" : type}
                 </button>
               ))}
             </div>
@@ -263,16 +317,19 @@ function ItemsPage() {
                 )}
               </div>
 
-              {(searchTerm || selectedBrand !== "ALL") && (
+              {(searchTerm ||
+                selectedBrand !== "ALL" ||
+                selectedType !== "ALL") && (
                 <button
                   type="button"
                   onClick={() => {
                     setSearchTerm("");
                     setSelectedBrand("ALL");
+                    setSelectedType("ALL");
                   }}
                   className="btn btn-ghost btn-xs text-primary"
                 >
-                  Reset Filters
+                  Reset All Filters
                 </button>
               )}
             </div>
@@ -282,13 +339,13 @@ function ItemsPage() {
                 <div className="text-4xl mb-3">🚘</div>
                 <p className="text-lg font-bold">No manufacturers found</p>
                 <p className="text-sm text-base-content/60 mt-1">
-                  Try clearing your search or selecting All Brands.
+                  Try resetting your brand or car type filters.
                 </p>
               </div>
             ) : (
               <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">
                 {filteredMakes.map((make: Make) => {
-                  const categories = getExtraCategories(make);
+                  const carType = getCarType(make);
                   return (
                     <div
                       key={`${make.MakeId}-${make.VehicleTypeId}`}
@@ -320,25 +377,14 @@ function ItemsPage() {
                       </figure>
 
                       <div className="card-body p-4">
-                        {/* Diverse Categories */}
-                        <div>
-                          <span className="text-[11px] font-semibold uppercase tracking-wider text-base-content/50 block mb-1.5">
-                            Categories
+                        {/* Car Type Badge (Replaced Passenger Car) */}
+                        <div className="flex items-center justify-between">
+                          <span className="text-xs font-semibold text-base-content/60">
+                            Car Type
                           </span>
-                          <div className="flex flex-wrap gap-1.5">
-                            {categories.map((cat: string, idx: number) => (
-                              <span
-                                key={cat}
-                                className={`badge badge-sm ${
-                                  idx === 0
-                                    ? "badge-outline"
-                                    : "badge-primary badge-soft font-medium"
-                                }`}
-                              >
-                                {cat}
-                              </span>
-                            ))}
-                          </div>
+                          <span className="badge badge-secondary badge-soft badge-sm font-medium">
+                            {carType}
+                          </span>
                         </div>
 
                         <div className="card-actions mt-4 pt-3 border-t border-base-200">
