@@ -32,7 +32,6 @@ function Avatar({ name, photo }: { name: string; photo: string }) {
     const [failed, setFailed] = useState(false);
 
     if (failed) {
-        // ถ้าโหลดรูปไม่ได้ ให้แสดงตัวอักษรแรกของชื่อแทน
         return (
             <div
                 className="h-28 w-28 rounded-full bg-primary text-primary-content text-4xl font-black flex items-center justify-center shrink-0"
