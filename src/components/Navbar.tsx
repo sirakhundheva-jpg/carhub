@@ -1,4 +1,5 @@
 import { Link, NavLink } from "react-router";
+import { useCollectionStore } from "../store/collectionStore";
 
 const links = [
   { to: "/", label: "Makes" },
@@ -14,6 +15,17 @@ function navClass({ isActive }: { isActive: boolean }): string {
 }
 
 export default function Navbar() {
+  const savedCount = useCollectionStore((s) => s.ids.length);
+  const renderLabel = (to: string, label: string) => (
+    <>
+      {label}
+      {to === "/collection" && savedCount > 0 && (
+        <span className="badge badge-secondary badge-xs font-mono">
+          {savedCount}
+        </span>
+      )}
+    </>
+  );
   return (
     <header className="sticky top-0 z-50 bg-base-100/85 backdrop-blur-md border-b border-base-300 shadow-xs">
       <nav className="navbar container mx-auto px-4 min-h-16">
@@ -50,7 +62,7 @@ export default function Navbar() {
                     end={link.to === "/"}
                     className={navClass}
                   >
-                    {link.label}
+                    {renderLabel(link.to, link.label)}
                   </NavLink>
                 </li>
               ))}
@@ -76,7 +88,7 @@ export default function Navbar() {
                   end={link.to === "/"}
                   className={navClass}
                 >
-                  {link.label}
+                  {renderLabel(link.to, link.label)}
                 </NavLink>
               </li>
             ))}
