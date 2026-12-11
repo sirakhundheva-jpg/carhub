@@ -3,12 +3,14 @@ import { Link, useSearchParams } from "react-router";
 import { isValidVin, useDecodeVin } from "../hooks/useDecodeVin";
 import type { VinDecodeResult } from "../types/vehicle";
 
+// VIN ตัวอย่างไว้กดตอน demo
 const sampleVins = [
     { vin: "1HGCM82633A004352", label: "Honda Accord 2003" },
     { vin: "1N4AL3AP8JC231503", label: "Nissan Altima 2018" },
     { vin: "5YJSA1E26HF000337", label: "Tesla Model S 2017" },
 ];
 
+// ช่องข้อมูลที่จะแสดง (key = ชื่อช่องจาก API, label = ชื่อภาษาไทย)
 const fields: { key: keyof VinDecodeResult; label: string }[] = [
     { key: "ModelYear", label: "ปีรุ่น" },
     { key: "Trim", label: "รุ่นย่อย" },
@@ -26,6 +28,7 @@ const fields: { key: keyof VinDecodeResult; label: string }[] = [
     { key: "PlantCity", label: "เมืองที่ผลิต" },
 ];
 
+// ค่าว่าง → "-", ความจุเครื่องยนต์ → ทศนิยม 1 ตำแหน่ง
 function formatValue(key: keyof VinDecodeResult, value: string): string {
     if (value === "") {
         return "-";
@@ -37,14 +40,17 @@ function formatValue(key: keyof VinDecodeResult, value: string): string {
 }
 
 export default function VinDecoderPage() {
+    // VIN ที่ค้นอยู่เก็บใน URL (?vin=...) ส่วน text คือสิ่งที่กำลังพิมพ์ในช่อง
     const [searchParams, setSearchParams] = useSearchParams();
     const vin = (searchParams.get("vin") ?? "").toUpperCase();
     const [text, setText] = useState(vin);
+    // ยิง API เฉพาะตอน VIN ใน URL ถูกต้อง (ดู enabled ใน useDecodeVin)
     const { data, isLoading, isError, error, refetch, isFetching } = useDecodeVin(vin);
 
     const typed = text.trim().toUpperCase();
     const showInvalid = typed.length > 0 && !isValidVin(typed);
 
+    // กดค้นหา → ใส่ VIN ลง URL → useDecodeVin ทำงานต่อเอง
     function runDecode(value: string) {
         const v = value.trim().toUpperCase();
         setText(v);
@@ -103,6 +109,7 @@ export default function VinDecoderPage() {
                 </div>
             )}
 
+            {/* กำลังโหลด → Skeleton */}
             {isLoading && (
                 <div className="card bg-base-100 shadow">
                     <div className="card-body gap-4">
@@ -116,6 +123,7 @@ export default function VinDecoderPage() {
                 </div>
             )}
 
+            {/* เน็ตหรือ API พัง → error + Retry */}
             {isError && (
                 <div role="alert" className="alert alert-error">
                     <span>ถอดรหัสไม่สำเร็จ: {error.message}</span>
@@ -125,12 +133,14 @@ export default function VinDecoderPage() {
                 </div>
             )}
 
+            {/* API ตอบมาแต่หารถไม่เจอ (VIN ไม่มีในระบบ) */}
             {data && data.Make === "" && (
                 <div role="alert" className="alert alert-error">
                     <span>ไม่พบข้อมูลรถจาก VIN นี้: {data.ErrorText}</span>
                 </div>
             )}
 
+            {/* ถอดรหัสสำเร็จ → แสดงข้อมูลรถ */}
             {data && data.Make !== "" && (
                 <div className="card bg-base-100 shadow">
                     <div className="card-body gap-4">
@@ -148,6 +158,7 @@ export default function VinDecoderPage() {
                             )}
                         </div>
 
+                        {/* ErrorCode ไม่ใช่ "0" = ถอดได้แต่มีคำเตือน */}
                         {data.ErrorCode !== "0" && (
                             <div role="alert" className="alert alert-warning text-sm">
                                 <span>{data.ErrorText}</span>

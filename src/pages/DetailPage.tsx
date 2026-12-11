@@ -1,208 +1,258 @@
-import { useState } from "react";
-import { Link, useParams } from "react-router";
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router";
 import { useItem } from "../hooks/useItem";
-import type { Model, VehicleType } from "../types/vehicle";
+import { useMakeModels } from "../hooks/useMakeModels";
+import { brandHue, iconForTypeName } from "../lib/vehicleTypes";
+import type { Model } from "../types/vehicle";
 
-function getBrandBannerImage(name: string, id: number): string {
-  const upper = name.toUpperCase();
-  if (upper.includes("TESLA") || upper.includes("LUCID") || upper.includes("BYD") || upper.includes("POLESTAR")) {
-    return "https://images.unsplash.com/photo-1617788138017-80ad40651399?auto=format&fit=crop&w=1200&q=80";
-  }
-  if (upper.includes("FERRARI") || upper.includes("LAMBORGHINI") || upper.includes("MCLAREN") || upper.includes("BUGATTI")) {
-    return "https://images.unsplash.com/photo-1583121274602-3e2820c69888?auto=format&fit=crop&w=1200&q=80";
-  }
-  if (upper.includes("PORSCHE") || upper.includes("ASTON MARTIN") || upper.includes("MASERATI")) {
-    return "https://images.unsplash.com/photo-1503376780353-7e6692767b70?auto=format&fit=crop&w=1200&q=80";
-  }
-  const banners = [
-    "https://images.unsplash.com/photo-1555215695-3004980ad54e?auto=format&fit=crop&w=1200&q=80",
-    "https://images.unsplash.com/photo-1542362567-b07e54358753?auto=format&fit=crop&w=1200&q=80",
-    "https://images.unsplash.com/photo-1494976388531-d1058494cdd8?auto=format&fit=crop&w=1200&q=80",
-    "https://images.unsplash.com/photo-1552519507-da3b142c6e3d?auto=format&fit=crop&w=1200&q=80",
-  ];
-  return banners[id % banners.length];
+// ตัวเลือกปีรุ่น: ตั้งแต่ 1995 ถึงปีหน้า (เรียงใหม่ → เก่า)
+const FIRST_YEAR = 1995;
+const LAST_YEAR = new Date().getFullYear() + 1;
+const YEARS: number[] = Array.from({ length: LAST_YEAR - FIRST_YEAR + 1 }, (_, i) => LAST_YEAR - i);
+
+function ModelsSkeleton() {
+  return (
+    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3">
+      {Array.from({ length: 8 }).map((_, index) => (
+        <div key={index} className="skeleton h-20 w-full rounded-xl"></div>
+      ))}
+    </div>
+  );
 }
 
 function DetailPage() {
+  // อ่าน :id จาก URL เช่น /makes/474 → id = "474"
   const { id } = useParams<{ id: string }>();
   const makeId = Number(id);
-  const { data, isPending, isError, error, refetch, isFetching } =
-    useItem(makeId);
-  const [modelSearch, setModelSearch] = useState<string>("");
+  const navigate = useNavigate();
+  const location = useLocation();
+  const [searchParams, setSearchParams] = useSearchParams();
 
-  const filteredModels: Model[] = (data?.models ?? []).filter((model: Model) =>
-    model.Model_Name.toLowerCase().includes(modelSearch.toLowerCase())
+  // ตัวกรองเก็บใน URL: ?vt=ประเภทรถ&year=ปี&q=คำค้น
+  const vehicleType = searchParams.get("vt");
+  const yearParam = Number(searchParams.get("year"));
+  const year = YEARS.includes(yearParam) ? yearParam : null;
+  const modelSearch = searchParams.get("q") ?? "";
+  const isFiltered = vehicleType !== null || year !== null;
+
+  // make = ข้อมูลยี่ห้อ + รุ่นทั้งหมด, filteredQuery = รุ่นที่กรองปี/ประเภทแล้ว (ยิง API ใหม่)
+  const make = useItem(makeId);
+  const filteredQuery = useMakeModels(makeId, year, vehicleType);
+
+  function updateParams(changes: Record<string, string | null>) {
+    const next = new URLSearchParams(searchParams);
+    for (const [key, value] of Object.entries(changes)) {
+      if (value === null || value === "") {
+        next.delete(key);
+      } else {
+        next.set(key, value);
+      }
+    }
+    setSearchParams(next, { replace: true });
+  }
+
+  // ย้อนกลับหน้าก่อน (ตัวกรองหน้า Items ยังอยู่) ถ้าเปิดลิงก์ตรงๆ ไม่มีหน้าก่อน → ไปหน้าแรก
+  function goBack() {
+    if (location.key !== "default") {
+      navigate(-1);
+    } else {
+      navigate("/");
+    }
+  }
+
+  // id ไม่ใช่ตัวเลข เช่น /makes/abc → แจ้งเตือนแทนการโหลดค้าง
+  if (!Number.isInteger(makeId) || makeId <= 0) {
+    return (
+      <div role="alert" className="alert alert-warning shadow-lg">
+        <span>Invalid manufacturer ID: "{id}"</span>
+        <Link to="/" className="btn btn-sm btn-outline">
+          ← Back to Manufacturers
+        </Link>
+      </div>
+    );
+  }
+
+  // ถ้ามีการกรองปี/ประเภท ใช้ผลจาก API กรอง, ถ้าไม่กรอง ใช้รุ่นทั้งหมด → แล้วค่อยกรองชื่อในเครื่อง
+  const sourceModels: Model[] = (isFiltered ? filteredQuery.data : make.data?.models) ?? [];
+  const models: Model[] = sourceModels.filter((m) =>
+    m.Model_Name.toLowerCase().includes(modelSearch.toLowerCase())
   );
+  const modelsLoading = isFiltered ? filteredQuery.isPending : make.isPending;
 
   return (
-    <div className="min-h-screen bg-base-200/50">
-      <div className="container mx-auto px-4 py-8">
-        {/* Top Navigation Bar */}
-        <div className="mb-6 flex items-center justify-between">
-          <Link
-            to="/"
-            className="btn btn-ghost btn-sm bg-base-100 border border-base-300 shadow-xs"
-          >
-            ← Back to Manufacturers
-          </Link>
-          {isFetching && !isPending && (
-            <span className="loading loading-spinner loading-sm text-primary"></span>
-          )}
-        </div>
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <button type="button" onClick={goBack} className="btn btn-ghost btn-sm bg-base-100 border border-base-300">
+          ← Back
+        </button>
+        <Link to="/vin" className="btn btn-ghost btn-sm">
+          🔎 Decode a VIN
+        </Link>
+      </div>
 
-        {isPending && (
-          <div className="space-y-6">
-            <div className="skeleton h-64 w-full rounded-2xl"></div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
-              {Array.from({ length: 8 }).map((_, index: number) => (
-                <div key={index} className="skeleton h-24 w-full rounded-xl"></div>
+      {/* โหลดข้อมูลยี่ห้อ → Skeleton */}
+      {make.isPending && <div className="skeleton h-48 w-full rounded-3xl"></div>}
+
+      {/* โหลดยี่ห้อพลาด → error + Retry */}
+      {make.isError && (
+        <div role="alert" className="alert alert-error shadow-lg">
+          <span>Failed to load manufacturer: {make.error.message}</span>
+          <button type="button" onClick={() => make.refetch()} className="btn btn-sm" disabled={make.isFetching}>
+            {make.isFetching ? <span className="loading loading-spinner loading-xs"></span> : "Retry"}
+          </button>
+        </div>
+      )}
+
+      {make.data && (
+        <>
+          {/* ส่วนหัว: ชื่อยี่ห้อ + สถิติ */}
+          <section className="rounded-3xl border border-base-300 bg-base-100 overflow-hidden shadow-sm">
+            <div
+              className="h-24 md:h-28"
+              style={{
+                background: `linear-gradient(135deg, hsl(${brandHue(make.data.name)} 65% 45%), hsl(${(brandHue(make.data.name) + 60) % 360} 65% 55%))`,
+              }}
+            ></div>
+            <div className="px-6 pb-6 -mt-10 flex flex-col md:flex-row md:items-end justify-between gap-6">
+              <div className="flex items-end gap-4">
+                <div
+                  className="w-20 h-20 rounded-2xl text-white font-black text-3xl flex items-center justify-center shadow-lg border-4 border-base-100 shrink-0"
+                  style={{ backgroundColor: `hsl(${brandHue(make.data.name)} 65% 40%)` }}
+                >
+                  {make.data.name.slice(0, 2).toUpperCase()}
+                </div>
+                <div>
+                  <span className="badge badge-neutral badge-sm font-mono mb-1">Make ID {make.data.id}</span>
+                  <h1 className="text-2xl sm:text-3xl md:text-4xl font-extrabold">{make.data.name}</h1>
+                </div>
+              </div>
+
+              <div className="stats stats-horizontal bg-base-200 border border-base-300 w-full md:w-auto">
+                <div className="stat py-3 px-5">
+                  <div className="stat-title text-xs">All models</div>
+                  <div className="stat-value text-2xl text-primary">{make.data.models.length}</div>
+                </div>
+                <div className="stat py-3 px-5">
+                  <div className="stat-title text-xs">Vehicle types</div>
+                  <div className="stat-value text-2xl">{make.data.vehicleTypes.length}</div>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          {/* ส่วนตัวกรอง: ประเภทรถ, ปี, ชื่อรุ่น */}
+          <section className="rounded-2xl border border-base-300 bg-base-100 p-4 md:p-5 space-y-4">
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={() => updateParams({ vt: null })}
+                className={`btn btn-sm rounded-full ${vehicleType === null ? "btn-primary" : "btn-ghost border border-base-300"}`}
+              >
+                All types
+              </button>
+              {make.data.vehicleTypes.map((t) => (
+                <button
+                  key={t.VehicleTypeId}
+                  type="button"
+                  onClick={() => updateParams({ vt: t.VehicleTypeName })}
+                  className={`btn btn-sm rounded-full ${vehicleType === t.VehicleTypeName ? "btn-primary" : "btn-ghost border border-base-300"}`}
+                >
+                  {iconForTypeName(t.VehicleTypeName)} {t.VehicleTypeName}
+                </button>
               ))}
             </div>
-          </div>
-        )}
 
-        {isError && (
-          <div role="alert" className="alert alert-error shadow-lg my-6">
-            <span>
-              Failed to load manufacturer details:{" "}
-              {error instanceof Error ? error.message : "Unknown error"}
-            </span>
-            <button
-              onClick={() => refetch()}
-              className="btn btn-sm btn-outline"
-            >
-              Retry
-            </button>
-          </div>
-        )}
-
-        {!isPending && !isError && data && (
-          <div className="space-y-8">
-            {/* Brand Hero Card with Cover Image */}
-            <div className="card bg-base-100 border border-base-300 shadow-md overflow-hidden">
-              <figure className="relative h-48 md:h-56 w-full bg-base-300">
-                <img
-                  src={getBrandBannerImage(data.name, data.id)}
-                  alt={data.name}
-                  className="w-full h-full object-cover"
-                />
-                <div className="absolute inset-0 bg-linear-to-t from-black/80 via-black/30 to-transparent"></div>
-              </figure>
-
-              <div className="card-body p-6 md:p-8 -mt-14 relative z-10">
-                <div className="flex flex-col md:flex-row md:items-end justify-between gap-6">
-                  <div className="flex items-end gap-4">
-                    <div className="w-16 h-16 md:w-20 md:h-20 rounded-2xl bg-primary text-primary-content font-black text-2xl md:text-3xl flex items-center justify-center shadow-lg border-4 border-base-100 shrink-0">
-                      {data.name.slice(0, 2)}
-                    </div>
-                    <div className="pb-1">
-                      <div className="flex flex-wrap items-center gap-2 mb-1.5">
-                        <span className="badge badge-primary font-mono shadow-xs">
-                          Make ID: {data.id}
-                        </span>
-                        <span className="badge badge-neutral badge-sm">
-                          Official NHTSA Record
-                        </span>
-                      </div>
-                      <h1 className="text-2xl sm:text-3xl md:text-4xl font-extrabold text-base-content">
-                        {data.name}
-                      </h1>
-                    </div>
-                  </div>
-
-                  {/* Stats Box */}
-                  <div className="stats bg-base-200 border border-base-300 shadow-xs">
-                    <div className="stat py-3 px-6">
-                      <div className="stat-title text-xs font-semibold uppercase">
-                        Available Models
-                      </div>
-                      <div className="stat-value text-primary text-3xl">
-                        {data.models.length}
-                      </div>
-                      <div className="stat-desc">Registered models</div>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Vehicle Types & Categories */}
-                <div className="mt-6 pt-5 border-t border-base-200">
-                  <h2 className="text-xs font-bold uppercase tracking-wider text-base-content/60 mb-3">
-                    Registered Vehicle Categories
-                  </h2>
-                  <div className="flex flex-wrap gap-2">
-                    {data.vehicleTypes.map((type: VehicleType) => (
-                      <span
-                        key={type.VehicleTypeId}
-                        className="badge badge-outline badge-md py-3 px-3 font-medium"
-                      >
-                        🚗 {type.VehicleTypeName}
-                      </span>
-                    ))}
-                    <span className="badge badge-primary badge-soft badge-md py-3 px-3 font-medium">
-                      🏷️ Global Automotive Manufacturer
-                    </span>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            {/* Models Section */}
-            <div>
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-5">
-                <div>
-                  <h2 className="text-2xl font-bold">
-                    Model Lineup ({filteredModels.length})
-                  </h2>
-                  <p className="text-sm text-base-content/60">
-                    All vehicle models manufactured under {data.name}
-                  </p>
-                </div>
-
-                {data.models.length > 0 && (
-                  <input
-                    type="text"
-                    placeholder="Filter model name..."
-                    className="input input-bordered input-sm sm:input-md w-full sm:w-64 bg-base-100"
-                    value={modelSearch}
-                    onChange={(e) => setModelSearch(e.target.value)}
-                  />
-                )}
-              </div>
-
-              {filteredModels.length === 0 ? (
-                <div className="text-center py-12 bg-base-100 border border-base-300 rounded-2xl">
-                  <p className="font-semibold text-base-content/70">
-                    No matching vehicle models found.
-                  </p>
-                </div>
-              ) : (
-                <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
-                  {filteredModels.map((model: Model, index: number) => (
-                    <div
-                      key={model.Model_ID}
-                      className="card bg-base-100 border border-base-300 shadow-xs hover:shadow-md hover:border-primary/50 transition-all"
-                    >
-                      <div className="card-body p-4">
-                        <div className="flex items-center justify-between text-xs text-base-content/50 mb-1">
-                          <span className="font-mono font-semibold">
-                            #{String(index + 1).padStart(2, "0")}
-                          </span>
-                          <span className="badge badge-ghost badge-xs font-mono">
-                            ID: {model.Model_ID}
-                          </span>
-                        </div>
-                        <h3 className="font-bold text-base text-base-content">
-                          {model.Model_Name}
-                        </h3>
-                      </div>
-                    </div>
-                  ))}
-                </div>
+            <div className="flex flex-col sm:flex-row gap-3">
+              <select
+                className="select select-sm sm:w-44"
+                value={year ?? ""}
+                onChange={(e) => updateParams({ year: e.target.value || null })}
+                aria-label="Model year"
+              >
+                <option value="">All years</option>
+                {YEARS.map((y) => (
+                  <option key={y} value={y}>
+                    Model year {y}
+                  </option>
+                ))}
+              </select>
+              <input
+                type="search"
+                placeholder="Filter model name..."
+                className="input input-sm w-full sm:w-64"
+                value={modelSearch}
+                onChange={(e) => updateParams({ q: e.target.value })}
+              />
+              {(isFiltered || modelSearch !== "") && (
+                <button
+                  type="button"
+                  className="btn btn-ghost btn-sm text-primary"
+                  onClick={() => updateParams({ vt: null, year: null, q: null })}
+                >
+                  Reset filters
+                </button>
               )}
             </div>
-          </div>
-        )}
-      </div>
+          </section>
+
+          <section className="space-y-4">
+            <div className="flex items-center gap-2">
+              <h2 className="text-2xl font-bold">Model lineup</h2>
+              {!modelsLoading && <span className="badge badge-primary">{models.length}</span>}
+              {filteredQuery.isFetching && !filteredQuery.isPending && (
+                <span className="loading loading-spinner loading-xs text-primary"></span>
+              )}
+            </div>
+            <p className="text-sm text-base-content/60 -mt-3">
+              {vehicleType ?? "All vehicle types"} · {year !== null ? `Model year ${year}` : "All years"}
+            </p>
+
+            {/* ลำดับการแสดง: error → กำลังโหลด → ไม่พบ → รายการรุ่น */}
+            {isFiltered && filteredQuery.isError ? (
+              <div role="alert" className="alert alert-error">
+                <span>Failed to load models: {filteredQuery.error.message}</span>
+                <button
+                  type="button"
+                  onClick={() => filteredQuery.refetch()}
+                  className="btn btn-sm"
+                  disabled={filteredQuery.isFetching}
+                >
+                  {filteredQuery.isFetching ? <span className="loading loading-spinner loading-xs"></span> : "Retry"}
+                </button>
+              </div>
+            ) : modelsLoading ? (
+              <ModelsSkeleton />
+            ) : models.length === 0 ? (
+              <div className="text-center py-12 bg-base-100 border border-base-300 rounded-2xl">
+                <div className="text-3xl mb-2">🔍</div>
+                <p className="font-semibold">No models match these filters</p>
+                <p className="text-sm text-base-content/60">Try another year or vehicle type.</p>
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3">
+                {models.map((model) => (
+                  <div
+                    key={`${model.Model_ID}-${model.VehicleTypeId ?? 0}`}
+                    className="card bg-base-100 border border-base-300 hover:border-primary/50 hover:shadow-md transition-all"
+                  >
+                    <div className="card-body p-4 gap-2">
+                      <h3 className="font-bold leading-tight">{model.Model_Name}</h3>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="badge badge-ghost badge-xs font-mono">ID {model.Model_ID}</span>
+                        {model.VehicleTypeName && (
+                          <span className="badge badge-soft badge-secondary badge-xs">
+                            {iconForTypeName(model.VehicleTypeName)} {model.VehicleTypeName}
+                          </span>
+                        )}
+                        {year !== null && <span className="badge badge-soft badge-accent badge-xs">{year}</span>}
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
+        </>
+      )}
     </div>
   );
 }

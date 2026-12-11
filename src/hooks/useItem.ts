@@ -1,10 +1,12 @@
 import { useQuery } from "@tanstack/react-query";
 import { fetchMake } from "../api/vehicles";
 
+// hook ดึงข้อมูลยี่ห้อเดียวตาม id (ใช้ในหน้า Detail และ Collection)
 export function useItem(id: number) {
     return useQuery({
-        queryKey: ["makes", id],
+        queryKey: ["makes", "detail", id],
         queryFn: () => fetchMake(id),
+        // ยิง API เฉพาะตอน id เป็นเลขที่ถูกต้อง
         enabled: Number.isInteger(id) && id > 0,
         staleTime: 1000 * 60 * 60,
     });

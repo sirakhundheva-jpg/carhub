@@ -9,8 +9,11 @@ import "./index.css";
 
 createRoot(document.getElementById("root")!).render(
     <StrictMode>
+        {/* ครอบทั้งแอป → ทุกหน้าใช้ useQuery ได้และแชร์ cache เดียวกัน */}
         <QueryClientProvider client={queryClient}>
+            {/* เปิดระบบ Router ตามที่กำหนดใน router/index.tsx */}
             <RouterProvider router={router} />
+            {/* ปุ่มดู cache ของ TanStack Query (ใช้ตอน demo) */}
             <ReactQueryDevtools initialIsOpen={false} />
         </QueryClientProvider>
     </StrictMode>,
