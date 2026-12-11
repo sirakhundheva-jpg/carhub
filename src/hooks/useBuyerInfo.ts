@@ -1,8 +1,9 @@
-import { useQuery } from "@tanstack/react-query";
+import { useQueries, useQuery } from "@tanstack/react-query";
 import {
     fetchDimensions,
+    fetchEpaModels,
     fetchEpaOptions,
-    fetchEpaTrims,
+    matchTrims,
     fetchEpaVehicle,
     fetchRecalls,
     fetchSafetyRating,
@@ -14,13 +15,30 @@ const DAY = 1000 * 60 * 60 * 24;
 
 // hook ชุดนี้ใช้ในหน้ารุ่นรถ (ModelPage) — ทุกตัวจะยิง API เมื่อได้ข้อมูลที่ต้องใช้ครบแล้ว (enabled)
 
-// รุ่นย่อยของ EPA เช่น "Camry LE/SE", "Camry Hybrid LE"
-export function useEpaTrims(year: number, make: string | null, model: string) {
-    return useQuery({
-        queryKey: ["epa", "trims", year, make, model],
-        queryFn: () => fetchEpaTrims(year, make ?? "", model),
+// ตั้งค่า query "รายชื่อรุ่นของยี่ห้อในปีนั้น" (ใช้ร่วมกันทั้งหาปีที่มีข้อมูล และหารุ่นย่อย → cache เดียวกัน)
+function epaModelsQuery(year: number, make: string | null) {
+    return {
+        queryKey: ["epa", "models", year, make],
+        queryFn: () => fetchEpaModels(year, make ?? ""),
         enabled: make !== null,
         staleTime: DAY,
+    };
+}
+
+// ปีที่รุ่นนี้มีข้อมูลจริง: เช็กรายชื่อรุ่นของ EPA ทุกปีพร้อมกัน (useQueries) แล้วเก็บปีที่เจอรุ่นนี้
+export function useAvailableYears(years: number[], make: string | null, model: string) {
+    const results = useQueries({ queries: years.map((y) => epaModelsQuery(y, make)) });
+    return {
+        years: years.filter((_, i) => matchTrims(results[i]?.data ?? [], model).length > 0),
+        isLoading: make === null || results.some((r) => r.isPending),
+    };
+}
+
+// รุ่นย่อยของ EPA เช่น "Camry LE/SE", "Camry Hybrid LE" (select = กรองจากข้อมูลใน cache ไม่ต้องยิงใหม่)
+export function useEpaTrims(year: number, make: string | null, model: string) {
+    return useQuery({
+        ...epaModelsQuery(year, make),
+        select: (all: string[]) => matchTrims(all, model),
     });
 }
 

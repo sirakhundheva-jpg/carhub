@@ -34,12 +34,17 @@ function toList(data: EpaMenuResponse | null): EpaMenuItem[] {
     return Array.isArray(data.menuItem) ? data.menuItem : [data.menuItem];
 }
 
-// รุ่นย่อยของ EPA ที่ขึ้นต้นด้วยชื่อรุ่นของ NHTSA เช่น "Civic" → "Civic 4Dr", "Civic 5Dr"
-export async function fetchEpaTrims(year: number, make: string, model: string): Promise<string[]> {
+// รายชื่อรุ่นทั้งหมดของยี่ห้อนั้นในปีนั้น (ตามชื่อของ EPA เช่น "Civic 4Dr", "Camry Hybrid LE")
+export async function fetchEpaModels(year: number, make: string): Promise<string[]> {
     const params = new URLSearchParams({ year: String(year), make });
     const all = toList(await getJson<EpaMenuResponse | null>(`${EPA_URL}/menu/model?${params}`));
+    return all.map((m) => m.value);
+}
+
+// รุ่นย่อยของ EPA ที่ตรงกับรุ่นของ NHTSA: ขึ้นต้นด้วยชื่อรุ่น เช่น "Civic" → "Civic 4Dr", "Civic 5Dr"
+export function matchTrims(epaModels: string[], model: string): string[] {
     const prefix = model.toLowerCase();
-    return all.map((m) => m.value).filter((v) => v.toLowerCase().startsWith(prefix));
+    return epaModels.filter((v) => v.toLowerCase().startsWith(prefix));
 }
 
 // เครื่องยนต์/เกียร์ของรุ่นย่อยนั้น เช่น "Auto (S8), 4 cyl, 2.5 L"

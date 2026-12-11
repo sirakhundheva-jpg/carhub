@@ -3,6 +3,7 @@ import { Link, useLocation, useNavigate, useParams, useSearchParams } from "reac
 import { useItem } from "../hooks/useItem";
 import { useWikiSummary } from "../hooks/useWikiSummary";
 import {
+  useAvailableYears,
   useDimensions,
   useEpaOptions,
   useEpaTrims,
@@ -13,10 +14,10 @@ import {
 } from "../hooks/useBuyerInfo";
 import BrandLogo from "../components/BrandLogo";
 
-// ปีรุ่นที่เลือกได้ (ใหม่ → เก่า), ค่าเริ่มต้น = 2 ปีก่อน (ปีล่าสุดที่มักมีข้อมูลครบ)
+// ปีรุ่นที่จะเช็ก (ใหม่ → เก่า)
 const LAST_YEAR = new Date().getFullYear() + 1;
 const YEARS: number[] = Array.from({ length: LAST_YEAR - 1995 + 1 }, (_, i) => LAST_YEAR - i);
-const DEFAULT_YEAR = new Date().getFullYear() - 2;
+const FALLBACK_YEAR = LAST_YEAR - 3; // ปีที่ข้อมูลมักครบทุกส่วน (รุ่นปีใหม่ล่าสุดยังไม่มีผลทดสอบการชน)
 
 // แปลงหน่วยอเมริกา → หน่วยที่คนไทยใช้
 const toKmPerLiter = (mpg: number): string => (mpg * 0.425144).toFixed(1);
@@ -96,12 +97,19 @@ function ModelPage() {
   const location = useLocation();
   const [searchParams, setSearchParams] = useSearchParams();
   const yearParam = Number(searchParams.get("year"));
-  const year = YEARS.includes(yearParam) ? yearParam : DEFAULT_YEAR;
 
   // ชื่อยี่ห้อ (ใช้ cache เดียวกับหน้า Detail)
   const make = useItem(makeId);
   const makeName = make.data?.name ?? null;
   const title = makeName ? `${makeName} ${model}` : model;
+
+  // ปีที่รุ่นนี้มีข้อมูล → ช่องเลือกปีแสดงเฉพาะปีเหล่านี้
+  // ค่าเริ่มต้น = ปีล่าสุดที่ไม่ใหม่เกินไป (ข้อมูลครบ) ถ้าไม่มี → ปีล่าสุดที่มีข้อมูล
+  const available = useAvailableYears(YEARS, makeName, model);
+  const yearChoices = available.years.length > 0 ? available.years : YEARS;
+  const year = yearChoices.includes(yearParam) ? yearParam : (available.years.find((y) => y <= FALLBACK_YEAR) ??
+        available.years[0] ??
+        (YEARS.includes(yearParam) ? yearParam : FALLBACK_YEAR));
 
   // ตัวเลือกที่ผู้ใช้กดเลือก (สถานะ UI ของหน้านี้เท่านั้น)
   const [chosenTrim, setChosenTrim] = useState<string | null>(null);
@@ -198,13 +206,25 @@ function ModelPage() {
           {wiki.data?.description && <p className="text-base-content/60">{wiki.data.description}</p>}
           <label className="form-control w-full max-w-xs">
             <span className="label-text text-sm mb-1">Model year</span>
-            <select className="select" value={year} onChange={(e) => changeYear(e.target.value)}>
-              {YEARS.map((y) => (
+            <select className="select" value={year} onChange={(e) => changeYear(e.target.value)} disabled={available.isLoading}>
+              {yearChoices.map((y) => (
                 <option key={y} value={y}>
                   {y}
                 </option>
               ))}
             </select>
+            {/* บอกสถานะ: กำลังเช็กปี / มีข้อมูลกี่ปี / ไม่พบข้อมูล EPA เลย */}
+            <span className="text-xs text-base-content/60 mt-1 flex items-center gap-1">
+              {available.isLoading ? (
+                <>
+                  <span className="loading loading-spinner loading-xs"></span> Checking which years have data...
+                </>
+              ) : available.years.length > 0 ? (
+                `Sold in ${available.years.length} model years (${available.years[available.years.length - 1]}–${available.years[0]})`
+              ) : (
+                "No EPA data found for this model — showing all years"
+              )}
+            </span>
           </label>
           {make.isError && (
             <ErrorBox message={make.error.message} onRetry={() => make.refetch()} busy={make.isFetching} />
