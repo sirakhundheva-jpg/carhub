@@ -1,6 +1,6 @@
-import { Link, useSearchParams } from "react-router";
+import { useSearchParams } from "react-router";
 import { useItems } from "../hooks/useItems";
-import BrandLogo from "../components/BrandLogo";
+import MakeCard from "../components/MakeCard";
 import { VEHICLE_TYPES, isVehicleTypeKey } from "../lib/vehicleTypes";
 import type { Make, VehicleTypeKey } from "../types/vehicle";
 
@@ -187,7 +187,7 @@ function ItemsPage() {
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
           {Array.from({ length: 12 }).map((_, index) => (
             <div key={index} className="card bg-base-100 border border-base-300 overflow-hidden">
-              <div className="skeleton h-32 w-full rounded-none"></div>
+              <div className="skeleton h-36 w-full rounded-none"></div>
               <div className="p-4 space-y-3">
                 <div className="skeleton h-5 w-3/4"></div>
                 <div className="skeleton h-5 w-full"></div>
@@ -236,40 +236,7 @@ function ItemsPage() {
           ) : (
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
               {pageItems.map((make) => (
-                // กดการ์ด → ไปหน้า Detail พร้อมส่งประเภทรถไปกรองให้ (?vt=...)
-                <Link
-                  key={make.MakeId}
-                  to={`/makes/${make.MakeId}?${new URLSearchParams({ vt: make.VehicleTypeName })}`}
-                  className="card bg-base-100 border border-base-300 shadow-xs hover:shadow-lg hover:-translate-y-0.5 hover:border-primary/50 transition-all group overflow-hidden"
-                >
-                  {/* รูปประกอบตามประเภทรถ + โลโก้ยี่ห้อ (ถ้าไม่มีโลโก้ใช้ตัวอักษรย่อ) */}
-                  <figure className="relative h-32 bg-base-300">
-                    <img
-                      src={activeType.photo}
-                      alt={activeType.label}
-                      loading="lazy"
-                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-                    />
-                    <div className="absolute inset-0 bg-linear-to-t from-black/70 via-black/20 to-transparent"></div>
-                    <span className="badge badge-neutral badge-sm font-mono absolute top-3 right-3">#{make.MakeId}</span>
-                    <div className="absolute bottom-3 left-4">
-                      <BrandLogo makeId={make.MakeId} name={make.MakeName} />
-                    </div>
-                  </figure>
-                  <div className="card-body p-4 gap-3">
-                    <h2 className="font-bold leading-tight line-clamp-2 min-h-10" title={make.MakeName}>
-                      {make.MakeName}
-                    </h2>
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="badge badge-soft badge-secondary badge-sm whitespace-nowrap">
-                        {activeType.icon} {activeType.label}
-                      </span>
-                      <span className="text-sm font-semibold text-primary whitespace-nowrap group-hover:translate-x-1 transition-transform">
-                        Models →
-                      </span>
-                    </div>
-                  </div>
-                </Link>
+                <MakeCard key={make.MakeId} make={make} type={activeType} />
               ))}
             </div>
           )}

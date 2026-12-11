@@ -1,6 +1,7 @@
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router";
 import { useItem } from "../hooks/useItem";
 import { useMakeModels } from "../hooks/useMakeModels";
+import { useModelPhotos } from "../hooks/useModelPhotos";
 import BrandLogo from "../components/BrandLogo";
 import { iconForTypeName, typeFromName } from "../lib/vehicleTypes";
 import type { Model } from "../types/vehicle";
@@ -14,7 +15,7 @@ function ModelsSkeleton() {
   return (
     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3">
       {Array.from({ length: 8 }).map((_, index) => (
-        <div key={index} className="skeleton h-20 w-full rounded-xl"></div>
+        <div key={index} className="skeleton h-52 w-full rounded-xl"></div>
       ))}
     </div>
   );
@@ -38,6 +39,25 @@ function DetailPage() {
   // make = ข้อมูลยี่ห้อ + รุ่นทั้งหมด, filteredQuery = รุ่นที่กรองปี/ประเภทแล้ว (ยิง API ใหม่)
   const make = useItem(makeId);
   const filteredQuery = useMakeModels(makeId, year, vehicleType);
+
+  // ถ้ามีการกรองปี/ประเภท ใช้ผลจาก API กรอง, ถ้าไม่กรอง ใช้รุ่นทั้งหมด → แล้วค่อยกรองชื่อในเครื่อง
+  const sourceModels: Model[] = (isFiltered ? filteredQuery.data : make.data?.models) ?? [];
+  const models: Model[] = sourceModels.filter((m) =>
+    m.Model_Name.toLowerCase().includes(modelSearch.toLowerCase())
+  );
+  const modelsLoading = isFiltered ? filteredQuery.isPending : make.isPending;
+
+  // รูปรถจริงจาก Wikipedia: ชื่อ "Toyota Camry" → รูปของรุ่นนั้น
+  const titleOf = (m: Model): string => `${make.data?.name} ${m.Model_Name}`;
+  const modelPhotos = useModelPhotos(make.data ? models.map(titleOf) : []);
+
+  // รูปแบนเนอร์ = รุ่นแรกในรายการ (ที่กรองแล้ว) ที่มีรูป → ตรงกับประเภทรถ/ปีที่ดูอยู่
+  const bannerTitle = models.map(titleOf).find((t) => modelPhotos.photos[t]) ?? null;
+  const makePhoto = {
+    photo: bannerTitle ? modelPhotos.photos[bannerTitle] : null,
+    caption: bannerTitle,
+    isLoading: modelsLoading || modelPhotos.isLoading,
+  };
 
   function updateParams(changes: Record<string, string | null>) {
     const next = new URLSearchParams(searchParams);
@@ -72,12 +92,6 @@ function DetailPage() {
     );
   }
 
-  // ถ้ามีการกรองปี/ประเภท ใช้ผลจาก API กรอง, ถ้าไม่กรอง ใช้รุ่นทั้งหมด → แล้วค่อยกรองชื่อในเครื่อง
-  const sourceModels: Model[] = (isFiltered ? filteredQuery.data : make.data?.models) ?? [];
-  const models: Model[] = sourceModels.filter((m) =>
-    m.Model_Name.toLowerCase().includes(modelSearch.toLowerCase())
-  );
-  const modelsLoading = isFiltered ? filteredQuery.isPending : make.isPending;
 
   return (
     <div className="space-y-6">
@@ -107,13 +121,29 @@ function DetailPage() {
         <>
           {/* ส่วนหัว: ชื่อยี่ห้อ + สถิติ */}
           <section className="rounded-3xl border border-base-300 bg-base-100 overflow-hidden shadow-sm">
-            {/* รูปแบนเนอร์ตามประเภทรถที่เลือกอยู่ */}
-            <figure className="relative h-40 md:h-52">
-              <img
-                src={typeFromName(vehicleType ?? make.data.vehicleTypes[0]?.VehicleTypeName ?? null).photo}
-                alt=""
-                className="w-full h-full object-cover"
-              />
+            {/* รูปแบนเนอร์: รูปรถจริงของยี่ห้อ (ถ้าหาไม่เจอใช้รูปประจำประเภทรถ) */}
+            <figure className="relative h-40 md:h-56">
+              {makePhoto.isLoading ? (
+                <div className="skeleton w-full h-full rounded-none"></div>
+              ) : (
+                // แบนเนอร์กว้าง → ขอรูปขนาด 1280px, ถ้าโหลดไม่ได้กลับไปใช้รูป 500px เดิม
+                <img
+                  src={
+                    makePhoto.photo?.replace("/500px-", "/1280px-") ??
+                    typeFromName(vehicleType ?? make.data.vehicleTypes[0]?.VehicleTypeName ?? null).photo
+                  }
+                  alt={makePhoto.caption ?? make.data.name}
+                  className="w-full h-full object-cover"
+                  onError={(e) => {
+                    if (makePhoto.photo && e.currentTarget.src !== makePhoto.photo) {
+                      e.currentTarget.src = makePhoto.photo;
+                    }
+                  }}
+                />
+              )}
+              {makePhoto.caption && (
+                <span className="badge badge-neutral badge-sm absolute top-3 right-3 z-10">📷 {makePhoto.caption}</span>
+              )}
               <div className="absolute inset-0 bg-linear-to-t from-base-100 via-black/30 to-transparent"></div>
             </figure>
             <div className="px-6 pb-6 -mt-12 relative flex flex-col md:flex-row md:items-end justify-between gap-6">
@@ -231,8 +261,23 @@ function DetailPage() {
                 {models.map((model) => (
                   <div
                     key={`${model.Model_ID}-${model.VehicleTypeId ?? 0}`}
-                    className="card bg-base-100 border border-base-300 hover:border-primary/50 hover:shadow-md transition-all"
+                    className="card bg-base-100 border border-base-300 hover:border-primary/50 hover:shadow-md transition-all overflow-hidden"
                   >
+                    {/* รูปรุ่นจาก Wikipedia: กำลังโหลด → Skeleton, ไม่มีรูป → ไอคอนแทน */}
+                    <figure className="h-36 bg-base-200">
+                      {modelPhotos.isLoading ? (
+                        <div className="skeleton w-full h-full rounded-none"></div>
+                      ) : modelPhotos.photos[titleOf(model)] ? (
+                        <img
+                          src={modelPhotos.photos[titleOf(model)]}
+                          alt={titleOf(model)}
+                          loading="lazy"
+                          className="w-full h-full object-cover"
+                        />
+                      ) : (
+                        <span className="text-4xl opacity-30">{iconForTypeName(model.VehicleTypeName ?? vehicleType ?? "")}</span>
+                      )}
+                    </figure>
                     <div className="card-body p-4 gap-2">
                       <h3 className="font-bold leading-tight">{model.Model_Name}</h3>
                       <div className="flex flex-wrap items-center gap-1.5">
