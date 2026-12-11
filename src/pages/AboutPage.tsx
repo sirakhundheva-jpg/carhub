@@ -16,7 +16,7 @@ const MEMBERS: Member[] = [
         studentId: "1680701412",
         photo: "/team/thawatchai.jpg",
         focus: "50% 10%",
-        roles: ["Zustand + persist (เก็บแค่ ID + UI state)", "Collection Page", "About Page", "ตัดคลิป"],
+        roles: ["Zustand + persist (เก็บแค่ ID + UI state)", "Collection Page", "About Page", "ตัดคลิป", "Screenshots"],
     },
     {
         name: "อมีร่า หรีมหนก",
