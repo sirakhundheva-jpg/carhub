@@ -1,6 +1,8 @@
 import { useSearchParams } from "react-router";
 import { useItems } from "../hooks/useItems";
+import { useMakesPhotos } from "../hooks/useMakePhoto";
 import MakeCard from "../components/MakeCard";
+import { isKnownBrand } from "../lib/brandLogos";
 import { VEHICLE_TYPES, isVehicleTypeKey } from "../lib/vehicleTypes";
 import type { Make, VehicleTypeKey } from "../types/vehicle";
 
@@ -35,6 +37,7 @@ function ItemsPage() {
   const letter = searchParams.get("letter") ?? "ALL";
   const sort: SortOrder = searchParams.get("sort") === "za" ? "za" : "az";
   const page = Math.max(1, Number(searchParams.get("page")) || 1);
+  const showAll = searchParams.get("all") === "1"; // ?all=1 → แสดงผู้ผลิตรายย่อยด้วย
 
   // ดึงยี่ห้อตามประเภทรถที่เลือก (เปลี่ยนแท็บ = เปลี่ยน queryKey = ใช้ cache ของแท็บนั้น)
   const { data, isPending, isError, error, refetch, isFetching } = useItems(type);
@@ -61,7 +64,9 @@ function ItemsPage() {
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
-  const makes: Make[] = data ?? [];
+  // ค่าเริ่มต้นแสดงเฉพาะแบรนด์ที่รู้จัก, เปิดสวิตช์ → แสดงทุกบริษัทที่จดทะเบียนกับ NHTSA
+  const allMakes: Make[] = data ?? [];
+  const makes: Make[] = showAll ? allMakes : allMakes.filter((m) => isKnownBrand(m.MakeId));
   // ตัวอักษรที่มียี่ห้ออยู่จริง (ตัวที่ไม่มีจะกดไม่ได้)
   const availableLetters = new Set(makes.map((m) => firstLetter(m.MakeName)));
 
@@ -79,6 +84,8 @@ function ItemsPage() {
   const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
   const currentPage = Math.min(page, totalPages);
   const pageItems = filtered.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
+  // หารูปรถจริงของทุกการ์ดในหน้านี้ (รวมเป็นคำขอ Wikipedia ครั้งเดียว)
+  const pagePhotos = useMakesPhotos(pageItems);
   const hasFilters = search !== "" || letter !== "ALL" || sort !== "az";
 
   return (
@@ -213,18 +220,31 @@ function ItemsPage() {
           <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-base-content/70">
             <span className="flex items-center gap-2">
               Showing <strong className="text-base-content">{filtered.length}</strong> of {makes.length}{" "}
-              {activeType.label.toLowerCase()} manufacturers
+              {showAll ? "" : "well-known "}
+              {activeType.label.toLowerCase()} brands
               {isFetching && <span className="loading loading-spinner loading-xs text-primary"></span>}
             </span>
-            {hasFilters && (
-              <button
-                type="button"
-                className="btn btn-ghost btn-xs text-primary"
-                onClick={() => updateParams({ q: null, letter: null, sort: null })}
-              >
-                Reset filters
-              </button>
-            )}
+            <div className="flex items-center gap-3">
+              {/* สวิตช์แสดงผู้ผลิตรายย่อย (อู่แต่งรถ, รถคิท, บริษัทดัดแปลงรถ) */}
+              <label className="label cursor-pointer gap-2 text-sm">
+                <input
+                  type="checkbox"
+                  className="toggle toggle-sm toggle-primary"
+                  checked={showAll}
+                  onChange={(e) => updateParams({ all: e.target.checked ? "1" : null, letter: null })}
+                />
+                Show all {allMakes.length} NHTSA manufacturers
+              </label>
+              {hasFilters && (
+                <button
+                  type="button"
+                  className="btn btn-ghost btn-xs text-primary"
+                  onClick={() => updateParams({ q: null, letter: null, sort: null })}
+                >
+                  Reset filters
+                </button>
+              )}
+            </div>
           </div>
 
           {filtered.length === 0 ? (
@@ -232,11 +252,22 @@ function ItemsPage() {
               <div className="text-4xl mb-3">{activeType.icon}</div>
               <p className="text-lg font-bold">No manufacturers found</p>
               <p className="text-sm text-base-content/60 mt-1">Try another keyword, letter or vehicle type.</p>
+              {!showAll && (
+                <button type="button" className="btn btn-primary btn-sm mt-4" onClick={() => updateParams({ all: "1" })}>
+                  Search all NHTSA manufacturers
+                </button>
+              )}
             </div>
           ) : (
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
               {pageItems.map((make) => (
-                <MakeCard key={make.MakeId} make={make} type={activeType} />
+                <MakeCard
+                  key={make.MakeId}
+                  make={make}
+                  type={activeType}
+                  photo={pagePhotos.photos[make.MakeId]}
+                  isLoading={pagePhotos.isLoading}
+                />
               ))}
             </div>
           )}

@@ -39,6 +39,14 @@ function formatValue(key: keyof VinDecodeResult, value: string): string {
     return value;
 }
 
+// "PASSENGER CAR" → "Passenger Car" ให้ตรงกับชื่อประเภทรถในหน้า Detail
+function toTypeName(vehicleType: string): string {
+    return vehicleType
+        .toLowerCase()
+        .replace(/\b[a-z]/g, (ch) => ch.toUpperCase())
+        .replace("(Mpv)", "(MPV)");
+}
+
 export default function VinDecoderPage() {
     // VIN ที่ค้นอยู่เก็บใน URL (?vin=...) ส่วน text คือสิ่งที่กำลังพิมพ์ในช่อง
     const [searchParams, setSearchParams] = useSearchParams();
@@ -152,7 +160,10 @@ export default function VinDecoderPage() {
                                 </h2>
                             </div>
                             {data.MakeID !== "" && (
-                                <Link to={`/makes/${data.MakeID}`} className="btn btn-outline btn-sm">
+                                <Link
+                                    to={`/makes/${data.MakeID}${data.VehicleType ? `?${new URLSearchParams({ vt: toTypeName(data.VehicleType) })}` : ""}`}
+                                    className="btn btn-outline btn-sm"
+                                >
                                     ดูรุ่นทั้งหมดของ {data.Make}
                                 </Link>
                             )}

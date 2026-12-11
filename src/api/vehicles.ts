@@ -3,6 +3,9 @@ import type { Make, MakeDetail, Model, VehicleType, VehicleTypeKey, VinDecodeRes
 // ที่อยู่หลักของ NHTSA vPIC API
 const BASE_URL = "https://vpic.nhtsa.dot.gov/api/vehicles";
 
+// error แบบ "ไม่พบข้อมูล" → แยกจาก error เน็ต เพื่อไม่ต้องลองใหม่ (ลองกี่ครั้งก็ไม่เจอ)
+export class NotFoundError extends Error {}
+
 // ตัวช่วยกลาง: ยิง API แล้วคืนเฉพาะ Results (ทุก endpoint ตอบรูปแบบ { Count, Message, Results })
 async function getResults<T>(path: string): Promise<T[]> {
     const res = await fetch(`${BASE_URL}${path}?format=json`);
@@ -32,7 +35,7 @@ export async function fetchMake(id: number): Promise<MakeDetail> {
         getResults<VehicleType>(`/GetVehicleTypesForMakeId/${id}`),
     ]);
     if (models.length === 0 && vehicleTypes.length === 0) {
-        throw new Error(`Make ${id} not found`);
+        throw new NotFoundError(`Manufacturer #${id} was not found in the NHTSA database.`);
     }
     return {
         id,

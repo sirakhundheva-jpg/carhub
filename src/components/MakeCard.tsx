@@ -1,17 +1,20 @@
 import { Link } from "react-router";
 import BrandLogo from "./BrandLogo";
-import { useMakePhoto } from "../hooks/useMakePhoto";
+import type { MakePhoto } from "../hooks/useMakePhoto";
 import type { VehicleTypeOption } from "../lib/vehicleTypes";
 import type { Make } from "../types/vehicle";
 
 interface MakeCardProps {
     make: Make;
     type: VehicleTypeOption;
+    photo: MakePhoto | undefined; // รูปที่หน้า Items หามาให้ (รวมทั้งหน้าในคำขอเดียว)
+    isLoading: boolean;
 }
 
 // การ์ดยี่ห้อ 1 ใบ: รูปรถจริงจาก Wikipedia (ถ้าหาไม่เจอใช้รูปประจำประเภทรถ) + โลโก้ + ชื่อ
-export default function MakeCard({ make, type }: MakeCardProps) {
-    const { photo, caption, isLoading } = useMakePhoto(make.MakeId, make.MakeName, make.VehicleTypeName);
+export default function MakeCard({ make, type, photo: makePhoto, isLoading }: MakeCardProps) {
+    const photo = makePhoto?.photo ?? null;
+    const caption = makePhoto?.caption ?? null;
 
     return (
         // กดการ์ด → ไปหน้า Detail พร้อมส่งประเภทรถไปกรองให้ (?vt=...)

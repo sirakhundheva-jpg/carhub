@@ -1,7 +1,9 @@
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router";
+import { NotFoundError } from "../api/vehicles";
 import { useItem } from "../hooks/useItem";
 import { useMakeModels } from "../hooks/useMakeModels";
 import { useModelPhotos } from "../hooks/useModelPhotos";
+import BrandInfoCard from "../components/BrandInfoCard";
 import BrandLogo from "../components/BrandLogo";
 import { iconForTypeName, typeFromName } from "../lib/vehicleTypes";
 import type { Model } from "../types/vehicle";
@@ -108,7 +110,17 @@ function DetailPage() {
       {make.isPending && <div className="skeleton h-48 w-full rounded-3xl"></div>}
 
       {/* โหลดยี่ห้อพลาด → error + Retry */}
-      {make.isError && (
+      {/* ไม่พบยี่ห้อ → แจ้งเตือน + ปุ่มกลับ (ไม่ต้องมี Retry) */}
+      {make.error instanceof NotFoundError && (
+        <div role="alert" className="alert alert-warning shadow-lg">
+          <span>{make.error.message}</span>
+          <Link to="/" className="btn btn-sm">
+            ← Back to Manufacturers
+          </Link>
+        </div>
+      )}
+
+      {make.isError && !(make.error instanceof NotFoundError) && (
         <div role="alert" className="alert alert-error shadow-lg">
           <span>Failed to load manufacturer: {make.error.message}</span>
           <button type="button" onClick={() => make.refetch()} className="btn btn-sm" disabled={make.isFetching}>
@@ -167,6 +179,9 @@ function DetailPage() {
               </div>
             </div>
           </section>
+
+          {/* ข้อมูลยี่ห้อ: ประเทศ, ปีก่อตั้ง, คำอธิบายจาก Wikipedia */}
+          <BrandInfoCard makeId={make.data.id} makeName={make.data.name} />
 
           {/* ส่วนตัวกรอง: ประเภทรถ, ปี, ชื่อรุ่น */}
           <section className="rounded-2xl border border-base-300 bg-base-100 p-4 md:p-5 space-y-4">
@@ -259,9 +274,11 @@ function DetailPage() {
             ) : (
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3">
                 {models.map((model) => (
-                  <div
+                  // กดการ์ด → ไปหน้ารุ่นรถ (สเปก, ความปลอดภัย, recall) พร้อมส่งปีที่กรองไว้
+                  <Link
                     key={`${model.Model_ID}-${model.VehicleTypeId ?? 0}`}
-                    className="card bg-base-100 border border-base-300 hover:border-primary/50 hover:shadow-md transition-all overflow-hidden"
+                    to={`/makes/${makeId}/models/${encodeURIComponent(model.Model_Name)}${year !== null ? `?year=${year}` : ""}`}
+                    className="card text-left bg-base-100 border border-base-300 hover:border-primary/50 hover:shadow-md transition-all overflow-hidden cursor-pointer"
                   >
                     {/* รูปรุ่นจาก Wikipedia: กำลังโหลด → Skeleton, ไม่มีรูป → ไอคอนแทน */}
                     <figure className="h-36 bg-base-200">
@@ -289,12 +306,14 @@ function DetailPage() {
                         )}
                         {year !== null && <span className="badge badge-soft badge-accent badge-xs">{year}</span>}
                       </div>
+                      <span className="text-xs text-primary font-semibold mt-1">Specs, safety & recalls →</span>
                     </div>
-                  </div>
+                  </Link>
                 ))}
               </div>
             )}
           </section>
+
         </>
       )}
     </div>

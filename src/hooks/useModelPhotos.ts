@@ -1,5 +1,6 @@
 import { useQueries } from "@tanstack/react-query";
 import { WIKI_BATCH_SIZE, fetchWikiImages } from "../api/wikipedia";
+import { WIKI_QUERY_OPTIONS } from "../lib/wikiRetry";
 import type { WikiImageMap } from "../types/wikipedia";
 
 // hook หารูปรถหลายรุ่นจาก Wikipedia (แบ่งยิงครั้งละ 50 ชื่อ)
@@ -14,7 +15,7 @@ export function useModelPhotos(titles: string[]) {
         queries: chunks.map((chunk) => ({
             queryKey: ["wiki", "images", chunk],
             queryFn: () => fetchWikiImages(chunk),
-            staleTime: 1000 * 60 * 60 * 24, // รูปแทบไม่เปลี่ยน → cache 1 วัน
+            ...WIKI_QUERY_OPTIONS,
         })),
     });
 

@@ -10,11 +10,27 @@ export default function RootLayout() {
                 {/* Outlet = ช่องว่างที่หน้าลูก (Items, Detail, ...) จะมาแสดง */}
                 <Outlet />
             </main>
-            <footer className="footer footer-center p-4 text-sm text-base-content/70">
+            <footer className="p-4 text-sm text-base-content/70 text-center">
                 <p>
                     Data from{" "}
                     <a href="https://vpic.nhtsa.dot.gov/api/" target="_blank" rel="noreferrer" className="link">
-                        NHTSA vPIC API
+                        NHTSA vPIC
+                    </a>
+                    {", "}
+                    <a href="https://www.nhtsa.gov/nhtsa-datasets-and-apis" target="_blank" rel="noreferrer" className="link">
+                        NHTSA Ratings &amp; Recalls
+                    </a>
+                    {", "}
+                    <a href="https://www.fueleconomy.gov/feg/ws/" target="_blank" rel="noreferrer" className="link">
+                        EPA fueleconomy.gov
+                    </a>
+                    {" · "}Photos from{" "}
+                    <a href="https://www.mediawiki.org/wiki/API:Main_page" target="_blank" rel="noreferrer" className="link">
+                        Wikipedia
+                    </a>
+                    {" · "}Logos from{" "}
+                    <a href="https://github.com/filippofilip95/car-logos-dataset" target="_blank" rel="noreferrer" className="link">
+                        car-logos-dataset
                     </a>
                 </p>
             </footer>
