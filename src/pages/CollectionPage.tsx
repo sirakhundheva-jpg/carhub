@@ -1,26 +1,25 @@
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { Link } from "react-router";
 import { useQueries } from "@tanstack/react-query";
-import { fetchMake } from "../api/vehicles";
-import { useItems } from "../hooks/useItems";
-import { useMakesPhotos, type MakePhoto } from "../hooks/useMakePhoto";
-import { getBrandInfo } from "../lib/brandLogos";
-import { VEHICLE_TYPES } from "../lib/vehicleTypes";
-import type { Make } from "../types/vehicle";
+import { NotFoundError, fetchMake } from "../api/vehicles";
+import { useModelPhotos } from "../hooks/useModelPhotos";
 import BrandLogo from "../components/BrandLogo";
 import SaveButton from "../components/SaveButton";
 import {
     useCollectionStore,
     type CollectionSort,
     type CollectionView,
+    type SavedCar,
 } from "../store/collectionStore";
 
-type EntryStatus = "ready" | "loading" | "error";
+type EntryStatus = "ready" | "loading" | "error" | "missing";
 
+// รถ 1 คันที่พร้อมแสดง (รวม ID จาก Zustand + ชื่อจาก API)
 interface Entry {
-    id: number;
-    name: string | null;
+    car: SavedCar;
     status: EntryStatus;
+    makeName: string | null;
+    modelName: string | null;
     retry?: () => void;
 }
 
@@ -35,32 +34,14 @@ const VIEW_OPTIONS: { value: CollectionView; label: string }[] = [
     { value: "list", label: "รายการ" },
 ];
 
-// แปลงรหัสประเทศเป็นชื่อ เช่น "JP" → "Japan"
-const regionNames = new Intl.DisplayNames(["en"], { type: "region" });
+const carKey = (c: SavedCar): string => `${c.makeId}-${c.modelId}`;
+const titleOf = (e: Entry): string => `${e.makeName ?? ""} ${e.modelName ?? ""}`.trim();
+const modelLink = (e: Entry): string => `/makes/${e.car.makeId}/models/${encodeURIComponent(e.modelName ?? "")}`;
 
-// ข้อมูลประกอบของแบรนด์ (ประเทศ · ปีก่อตั้ง) ถ้าไม่ใช่แบรนด์ที่รู้จัก → แสดง Make ID
-function brandLabel(id: number): string {
-    const brand = getBrandInfo(id);
-    if (!brand) {
-        return `Make ID #${id}`;
-    }
-    const parts = [brand.country ? regionNames.of(brand.country) : null, brand.founded ? `Founded ${brand.founded}` : null];
-    return parts.filter(Boolean).join(" · ") || `Make ID #${id}`;
-}
-
-function EntryCard({
-    entry,
-    view,
-    photo,
-    photoLoading,
-}: {
-    entry: Entry;
-    view: CollectionView;
-    photo: MakePhoto | undefined;
-    photoLoading: boolean;
-}) {
+function EntryCard({ entry, view, photo, photoLoading }: { entry: Entry; view: CollectionView; photo: string | null; photoLoading: boolean }) {
     const remove = useCollectionStore((s) => s.remove);
 
+    // กำลังโหลด → Skeleton
     if (entry.status === "loading") {
         return view === "grid" ? (
             <div className="card bg-base-100 border border-base-300 overflow-hidden">
@@ -75,13 +56,18 @@ function EntryCard({
         );
     }
 
-    if (entry.status === "error" || entry.name === null) {
+    // โหลดไม่สำเร็จ หรือหารุ่นนี้ไม่เจอแล้ว → แจ้ง + Retry / นำออก
+    if (entry.status !== "ready") {
         return (
             <div className="card bg-base-100 border border-error/40">
                 <div className="card-body p-4 gap-3">
                     <div>
-                        <p className="font-semibold">Make #{entry.id}</p>
-                        <p className="text-sm text-error">โหลดข้อมูลยี่ห้อนี้ไม่สำเร็จ</p>
+                        <p className="font-semibold">
+                            {entry.makeName ?? `Make #${entry.car.makeId}`} · Model #{entry.car.modelId}
+                        </p>
+                        <p className="text-sm text-error">
+                            {entry.status === "missing" ? "ไม่พบรุ่นนี้ในฐานข้อมูลแล้ว" : "โหลดข้อมูลรถคันนี้ไม่สำเร็จ"}
+                        </p>
                     </div>
                     <div className="card-actions">
                         {entry.retry && (
@@ -89,7 +75,7 @@ function EntryCard({
                                 Retry
                             </button>
                         )}
-                        <button type="button" className="btn btn-sm btn-ghost text-error" onClick={() => remove(entry.id)}>
+                        <button type="button" className="btn btn-sm btn-ghost text-error" onClick={() => remove(entry.car)}>
                             นำออก
                         </button>
                     </div>
@@ -98,31 +84,26 @@ function EntryCard({
         );
     }
 
-    const name = entry.name;
-    // รูปรถจริงจาก Wikipedia (หาให้ทั้งหน้าในคำขอเดียว) ถ้าไม่เจอ → รูปประจำประเภทรถ
-    const image = photo?.photo ?? VEHICLE_TYPES[0].photo;
-    const info = brandLabel(entry.id);
+    const title = titleOf(entry);
 
     if (view === "list") {
         return (
             <div className="flex items-center gap-4 bg-base-100 border border-base-300 rounded-box p-3 hover:border-primary/50 transition-colors">
-                <BrandLogo makeId={entry.id} name={name} className="w-14 h-14 text-base" />
+                {photo ? (
+                    <img src={photo} alt={title} loading="lazy" className="h-14 w-20 rounded-lg object-cover shrink-0 bg-base-300" />
+                ) : (
+                    <BrandLogo makeId={entry.car.makeId} name={entry.makeName ?? ""} className="w-14 h-14 text-base" />
+                )}
                 <div className="min-w-0 grow">
-                    <p className="font-bold truncate" title={name}>{name}</p>
-                    <div className="flex flex-wrap items-center gap-2 text-xs text-base-content/60">
-                        <span className="font-mono">#{entry.id}</span>
-                        <span className="badge badge-secondary badge-soft badge-sm">{info}</span>
-                    </div>
+                    <p className="font-bold truncate" title={title}>
+                        {entry.modelName}
+                    </p>
+                    <p className="text-xs text-base-content/60 truncate">{entry.makeName}</p>
                 </div>
-                <Link to={`/makes/${entry.id}`} className="btn btn-primary btn-sm hidden sm:inline-flex">
-                    ดูรุ่นรถ
+                <Link to={modelLink(entry)} className="btn btn-primary btn-sm hidden sm:inline-flex">
+                    ดูสเปก
                 </Link>
-                <button
-                    type="button"
-                    className="btn btn-ghost btn-sm text-error"
-                    onClick={() => remove(entry.id)}
-                    aria-label={`นำ ${name} ออกจากคอลเลกชัน`}
-                >
+                <button type="button" className="btn btn-ghost btn-sm text-error" onClick={() => remove(entry.car)} aria-label={`นำ ${title} ออกจากคอลเลกชัน`}>
                     นำออก
                 </button>
             </div>
@@ -132,30 +113,29 @@ function EntryCard({
     return (
         <div className="card bg-base-100 border border-base-300 shadow-sm hover:shadow-lg transition-shadow overflow-hidden group">
             <figure className="relative h-40 w-full bg-base-300 overflow-hidden">
+                {/* รูปรุ่นจาก Wikipedia: กำลังโหลด → Skeleton, ไม่มีรูป → ไอคอน */}
                 {photoLoading ? (
                     <div className="skeleton w-full h-full rounded-none" />
+                ) : photo ? (
+                    <img src={photo} alt={title} loading="lazy" className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" />
                 ) : (
-                    <img
-                        src={image}
-                        alt={photo?.caption ?? name}
-                        loading="lazy"
-                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-                    />
+                    <span className="text-5xl opacity-30">🚗</span>
                 )}
                 <div className="absolute inset-0 bg-linear-to-t from-black/65 via-black/15 to-transparent" />
-                <SaveButton makeId={entry.id} makeName={name} className="absolute top-3 left-3" />
-                <span className="badge badge-neutral badge-sm font-mono absolute top-3 right-3">#{entry.id}</span>
+                <SaveButton makeId={entry.car.makeId} modelId={entry.car.modelId} label={title} className="absolute top-3 left-3" />
                 <div className="absolute bottom-3 left-4 right-4 flex items-center gap-3">
-                    <BrandLogo makeId={entry.id} name={name} className="w-11 h-11 text-sm" />
-                    <h2 className="font-bold text-white line-clamp-1" title={name}>
-                        {name}
-                    </h2>
+                    <BrandLogo makeId={entry.car.makeId} name={entry.makeName ?? ""} className="w-10 h-10 text-sm" />
+                    <div className="min-w-0 text-white">
+                        <p className="text-xs opacity-80 truncate">{entry.makeName}</p>
+                        <h2 className="font-bold line-clamp-1" title={title}>
+                            {entry.modelName}
+                        </h2>
+                    </div>
                 </div>
             </figure>
-            <div className="card-body p-4 gap-3">
-                <span className="badge badge-secondary badge-soft badge-sm font-medium">{info}</span>
-                <Link to={`/makes/${entry.id}`} className="btn btn-primary btn-sm w-full">
-                    ดูรุ่นรถ →
+            <div className="card-body p-4">
+                <Link to={modelLink(entry)} className="btn btn-primary btn-sm w-full">
+                    ดูสเปก ความปลอดภัย และ recall →
                 </Link>
             </div>
         </div>
@@ -163,7 +143,7 @@ function EntryCard({
 }
 
 export default function CollectionPage() {
-    const ids = useCollectionStore((s) => s.ids);
+    const cars = useCollectionStore((s) => s.cars);
     const sort = useCollectionStore((s) => s.sort);
     const view = useCollectionStore((s) => s.view);
     const setSort = useCollectionStore((s) => s.setSort);
@@ -173,56 +153,47 @@ export default function CollectionPage() {
     const [search, setSearch] = useState("");
     const [confirmClear, setConfirmClear] = useState(false);
 
-    // ใช้รายชื่อยี่ห้อที่ cache ไว้แล้ว (ไม่ยิง API เพิ่ม) แล้วจับคู่กับ ID ที่บันทึก
-    const makes = useItems();
-    const makeMap = useMemo(() => new Map((makes.data ?? []).map((m) => [m.MakeId, m.MakeName])), [makes.data]);
-
-    // ID ที่ไม่อยู่ในรายชื่อ (เช่น บันทึกจากหน้า Detail ของยี่ห้อที่ไม่ใช่ "car") ให้ดึงเป็นรายตัว
-    const missingIds = makes.data || makes.isError ? ids.filter((id) => !makeMap.has(id)) : [];
-    const fallbacks = useQueries({
-        queries: missingIds.map((id) => ({
-            queryKey: ["makes", "detail", id], // key เดียวกับ useItem → ใช้ cache ร่วมกับหน้า Detail
+    // Zustand เก็บแค่ ID → ดึงข้อมูลยี่ห้อ (มีรายชื่อรุ่น) ผ่าน TanStack Query ทีละยี่ห้อ (ยี่ห้อซ้ำดึงครั้งเดียว)
+    // ใช้ key เดียวกับ useItem → ยี่ห้อที่เคยเปิดในหน้า Detail ขึ้นทันทีจาก cache
+    const makeIds = [...new Set(cars.map((c) => c.makeId))];
+    const makeQueries = useQueries({
+        queries: makeIds.map((id) => ({
+            queryKey: ["makes", "detail", id],
             queryFn: () => fetchMake(id),
             staleTime: 1000 * 60 * 60,
+            retry: (count: number, error: Error) => !(error instanceof NotFoundError) && count < 1,
         })),
     });
 
-    const entries: Entry[] = ids.map((id) => {
-        const name = makeMap.get(id);
-        if (name !== undefined) {
-            return { id, name, status: "ready" };
-        }
-        const idx = missingIds.indexOf(id);
-        const q = idx >= 0 ? fallbacks[idx] : undefined;
+    // จับคู่ modelId → ชื่อรุ่น จากข้อมูลยี่ห้อ
+    const entries: Entry[] = cars.map((car) => {
+        const q = makeQueries[makeIds.indexOf(car.makeId)];
         if (q?.data) {
-            return { id, name: q.data.name, status: "ready" };
+            const model = q.data.models.find((m) => m.Model_ID === car.modelId);
+            return model
+                ? { car, status: "ready", makeName: q.data.name, modelName: model.Model_Name }
+                : { car, status: "missing", makeName: q.data.name, modelName: null };
         }
         if (q?.isError) {
-            return { id, name: null, status: "error", retry: () => void q.refetch() };
+            return { car, status: "error", makeName: null, modelName: null, retry: () => void q.refetch() };
         }
-        return { id, name: null, status: "loading" };
+        return { car, status: "loading", makeName: null, modelName: null };
     });
 
-    // หารูปรถจริงของทุกยี่ห้อที่บันทึกไว้ (รวมเป็นคำขอ Wikipedia ครั้งเดียว เหมือนหน้า Items)
-    const photoMakes: Make[] = entries
-        .filter((e) => e.status === "ready" && e.name !== null)
-        .map((e) => ({ MakeId: e.id, MakeName: e.name ?? "", VehicleTypeId: 2, VehicleTypeName: "Passenger Car" }));
-    const photos = useMakesPhotos(photoMakes);
+    // รูปรถจริงของทุกคัน (รวมเป็นคำขอ Wikipedia ครั้งเดียว)
+    const readyTitles = entries.filter((e) => e.status === "ready").map(titleOf);
+    const photos = useModelPhotos(readyTitles);
 
     const keyword = search.trim().toLowerCase();
     const visible = entries
-        .filter((e) => keyword === "" || (e.name ?? `make #${e.id}`).toLowerCase().includes(keyword))
+        .filter((e) => keyword === "" || titleOf(e).toLowerCase().includes(keyword))
         .sort((a, b) => {
             if (sort === "recent") {
-                return 0; // ids เรียงจากเพิ่มล่าสุดอยู่แล้ว
+                return 0; // cars เรียงจากเพิ่มล่าสุดอยู่แล้ว
             }
-            if (a.name === null) return 1;
-            if (b.name === null) return -1;
-            const cmp = a.name.localeCompare(b.name);
+            const cmp = titleOf(a).localeCompare(titleOf(b));
             return sort === "name-asc" ? cmp : -cmp;
         });
-
-    const hasListError = makes.isError && ids.length > 0;
 
     return (
         <div className="space-y-6">
@@ -230,23 +201,21 @@ export default function CollectionPage() {
                 <div>
                     <h1 className="text-3xl font-bold">My Collection</h1>
                     <p className="text-base-content/70">
-                        ยี่ห้อรถที่คุณบันทึกไว้ ข้อมูลถูกเก็บในเบราว์เซอร์ จึงยังอยู่เมื่อรีเฟรชหรือกลับมาเปิดใหม่
+                        รถที่คุณบันทึกไว้ ข้อมูลถูกเก็บในเบราว์เซอร์ จึงยังอยู่เมื่อรีเฟรชหรือกลับมาเปิดใหม่
                     </p>
                 </div>
-                {ids.length > 0 && (
-                    <span className="badge badge-secondary badge-soft badge-lg">บันทึกไว้ {ids.length} ยี่ห้อ</span>
-                )}
+                {cars.length > 0 && <span className="badge badge-secondary badge-soft badge-lg">บันทึกไว้ {cars.length} คัน</span>}
             </div>
 
-            {ids.length === 0 ? (
+            {cars.length === 0 ? (
                 <div className="text-center py-16 bg-base-100 border border-base-300 rounded-2xl">
                     <div className="text-4xl mb-3">🤍</div>
-                    <p className="text-lg font-bold">ยังไม่มีรายการในคอลเลกชัน</p>
+                    <p className="text-lg font-bold">ยังไม่มีรถในคอลเลกชัน</p>
                     <p className="text-sm text-base-content/60 mt-1 mb-5">
-                        กดไอคอนหัวใจบนการ์ดยี่ห้อรถ หรือปุ่ม "บันทึกลงคอลเลกชัน" ในหน้ารายละเอียด
+                        เลือกยี่ห้อ แล้วกดไอคอนหัวใจบนการ์ดรุ่นรถ หรือปุ่ม "บันทึกรถคันนี้" ในหน้ารุ่นรถ
                     </p>
                     <Link to="/" className="btn btn-primary btn-sm">
-                        ไปเลือกยี่ห้อรถ
+                        ไปเลือกรถ
                     </Link>
                 </div>
             ) : (
@@ -289,7 +258,7 @@ export default function CollectionPage() {
                         <div className="ml-auto">
                             {confirmClear ? (
                                 <div className="flex items-center gap-2">
-                                    <span className="text-sm">ล้างทั้งหมด {ids.length} รายการ?</span>
+                                    <span className="text-sm">ล้างทั้งหมด {cars.length} คัน?</span>
                                     <button
                                         type="button"
                                         className="btn btn-error btn-sm"
@@ -312,33 +281,18 @@ export default function CollectionPage() {
                         </div>
                     </div>
 
-                    {hasListError && (
-                        <div role="alert" className="alert alert-warning">
-                            <span>โหลดรายชื่อยี่ห้อไม่สำเร็จ: {makes.error.message}</span>
-                            <button type="button" className="btn btn-sm" onClick={() => void makes.refetch()} disabled={makes.isFetching}>
-                                {makes.isFetching ? <span className="loading loading-spinner loading-xs" /> : "Retry"}
-                            </button>
-                        </div>
-                    )}
-
                     {visible.length === 0 ? (
                         <div className="text-center py-12 bg-base-100 border border-base-300 rounded-2xl">
-                            <p className="font-semibold text-base-content/70">ไม่พบรายการที่ตรงกับ "{search}"</p>
+                            <p className="font-semibold text-base-content/70">ไม่พบรถที่ตรงกับ "{search}"</p>
                         </div>
                     ) : (
-                        <div
-                            className={
-                                view === "grid"
-                                    ? "grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-5"
-                                    : "flex flex-col gap-3"
-                            }
-                        >
+                        <div className={view === "grid" ? "grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-5" : "flex flex-col gap-3"}>
                             {visible.map((e) => (
                                 <EntryCard
-                                    key={e.id}
+                                    key={carKey(e.car)}
                                     entry={e}
                                     view={view}
-                                    photo={photos.photos[e.id]}
+                                    photo={photos.photos[titleOf(e)] ?? null}
                                     photoLoading={photos.isLoading}
                                 />
                             ))}

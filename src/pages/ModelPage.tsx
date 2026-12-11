@@ -103,6 +103,8 @@ function ModelPage() {
   const make = useItem(makeId);
   const makeName = make.data?.name ?? null;
   const title = makeName ? `${makeName} ${model}` : model;
+  // URL มีแค่ชื่อรุ่น → หา Model_ID จากรายชื่อรุ่นของยี่ห้อ (ใช้ตอนบันทึกลงคอลเลกชัน)
+  const modelId = make.data?.models.find((m) => m.Model_Name.toLowerCase() === model.toLowerCase())?.Model_ID ?? null;
 
   // ปีที่รุ่นนี้มีข้อมูล → ช่องเลือกปีแสดงเฉพาะปีเหล่านี้
   // ค่าเริ่มต้น = ปีล่าสุดที่ไม่ใหม่เกินไป (ข้อมูลครบ) ถ้าไม่มี → ปีล่าสุดที่มีข้อมูล
@@ -200,7 +202,6 @@ function ModelPage() {
                 <Link to={`/makes/${makeId}`} className="link link-hover text-base-content/70">
                   {makeName}
                 </Link>
-                <SaveButton makeId={makeId} makeName={makeName} />
               </>
             )}
           </div>
@@ -208,6 +209,8 @@ function ModelPage() {
             {year} {title}
           </h1>
           {wiki.data?.description && <p className="text-base-content/60">{wiki.data.description}</p>}
+          {/* บันทึกรถรุ่นนี้ลงคอลเลกชัน */}
+          {modelId !== null && <SaveButton makeId={makeId} modelId={modelId} label={title} variant="full" className="btn-sm" />}
           <label className="form-control w-full max-w-xs">
             <span className="label-text text-sm mb-1">Model year</span>
             <select className="select" value={year} onChange={(e) => changeYear(e.target.value)} disabled={available.isLoading}>

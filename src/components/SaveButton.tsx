@@ -1,8 +1,9 @@
-import { useCollectionStore } from "../store/collectionStore";
+import { isSameCar, useCollectionStore } from "../store/collectionStore";
 
 interface SaveButtonProps {
     makeId: number;
-    makeName: string;
+    modelId: number;
+    label: string; // ชื่อรถ เช่น "Toyota Camry" (ใช้ในข้อความปุ่ม)
     variant?: "icon" | "full";
     className?: string;
 }
@@ -25,22 +26,24 @@ function Heart({ filled }: { filled: boolean }) {
     );
 }
 
-export default function SaveButton({ makeId, makeName, variant = "icon", className = "" }: SaveButtonProps) {
-    const saved = useCollectionStore((s) => s.ids.includes(makeId));
+// ปุ่มหัวใจ: บันทึก/นำออก รุ่นรถในคอลเลกชัน (Zustand)
+export default function SaveButton({ makeId, modelId, label, variant = "icon", className = "" }: SaveButtonProps) {
+    const car = { makeId, modelId };
+    const saved = useCollectionStore((s) => s.cars.some((c) => isSameCar(c, car)));
     const toggle = useCollectionStore((s) => s.toggle);
 
-    const label = saved ? `นำ ${makeName} ออกจากคอลเลกชัน` : `บันทึก ${makeName} ลงคอลเลกชัน`;
+    const text = saved ? `นำ ${label} ออกจากคอลเลกชัน` : `บันทึก ${label} ลงคอลเลกชัน`;
 
     if (variant === "full") {
         return (
             <button
                 type="button"
-                onClick={() => toggle(makeId)}
+                onClick={() => toggle(car)}
                 aria-pressed={saved}
                 className={`btn ${saved ? "btn-secondary" : "btn-outline btn-secondary"} ${className}`}
             >
                 <Heart filled={saved} />
-                {saved ? "บันทึกแล้ว" : "บันทึกลงคอลเลกชัน"}
+                {saved ? "บันทึกแล้ว" : "บันทึกรถคันนี้"}
             </button>
         );
     }
@@ -48,10 +51,10 @@ export default function SaveButton({ makeId, makeName, variant = "icon", classNa
     return (
         <button
             type="button"
-            onClick={() => toggle(makeId)}
+            onClick={() => toggle(car)}
             aria-pressed={saved}
-            aria-label={label}
-            title={label}
+            aria-label={text}
+            title={text}
             className={`btn btn-circle btn-sm border-0 shadow-sm z-10 ${
                 saved ? "bg-secondary text-secondary-content" : "bg-base-100/90 text-base-content hover:bg-base-100"
             } ${className}`}

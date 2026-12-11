@@ -1,6 +1,5 @@
 import { Link } from "react-router";
 import BrandLogo from "./BrandLogo";
-import SaveButton from "./SaveButton";
 import type { MakePhoto } from "../hooks/useMakePhoto";
 import type { VehicleTypeOption } from "../lib/vehicleTypes";
 import type { Make } from "../types/vehicle";
@@ -18,9 +17,7 @@ export default function MakeCard({ make, type, photo: makePhoto, isLoading }: Ma
     const caption = makePhoto?.caption ?? null;
 
     return (
-        // กล่องนอกเป็น relative เพื่อวางปุ่มหัวใจทับการ์ด (ปุ่มอยู่นอก Link → กดแล้วไม่เปลี่ยนหน้า)
-        <div className="relative">
-        {/* กดการ์ด → ไปหน้า Detail พร้อมส่งประเภทรถไปกรองให้ (?vt=...) */}
+        // กดการ์ด → ไปหน้า Detail พร้อมส่งประเภทรถไปกรองให้ (?vt=...)
         <Link
             to={`/makes/${make.MakeId}?${new URLSearchParams({ vt: make.VehicleTypeName })}`}
             className="card h-full bg-base-100 border border-base-300 shadow-xs hover:shadow-lg hover:-translate-y-0.5 hover:border-primary/50 transition-all group overflow-hidden"
@@ -59,8 +56,5 @@ export default function MakeCard({ make, type, photo: makePhoto, isLoading }: Ma
                 </div>
             </div>
         </Link>
-        {/* ปุ่มบันทึกลงคอลเลกชัน (Zustand) */}
-        <SaveButton makeId={make.MakeId} makeName={make.MakeName} className="absolute top-3 left-3" />
-        </div>
     );
 }

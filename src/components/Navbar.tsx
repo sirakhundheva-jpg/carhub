@@ -15,7 +15,7 @@ function navClass({ isActive }: { isActive: boolean }): string {
 }
 
 export default function Navbar() {
-  const savedCount = useCollectionStore((s) => s.ids.length);
+  const savedCount = useCollectionStore((s) => s.cars.length);
   const renderLabel = (to: string, label: string) => (
     <>
       {label}

@@ -168,9 +168,6 @@ function DetailPage() {
                 </div>
               </div>
 
-              <div className="flex flex-col items-stretch md:items-end gap-3 w-full md:w-auto">
-              {/* ปุ่มบันทึกยี่ห้อนี้ลงคอลเลกชัน (Zustand) */}
-              <SaveButton makeId={make.data.id} makeName={make.data.name} variant="full" className="btn-sm" />
               <div className="stats stats-horizontal bg-base-200 border border-base-300 w-full md:w-auto">
                 <div className="stat py-3 px-5">
                   <div className="stat-title text-xs">All models</div>
@@ -180,7 +177,6 @@ function DetailPage() {
                   <div className="stat-title text-xs">Vehicle types</div>
                   <div className="stat-value text-2xl">{make.data.vehicleTypes.length}</div>
                 </div>
-              </div>
               </div>
             </div>
           </section>
@@ -279,11 +275,12 @@ function DetailPage() {
             ) : (
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3">
                 {models.map((model) => (
-                  // กดการ์ด → ไปหน้ารุ่นรถ (สเปก, ความปลอดภัย, recall) พร้อมส่งปีที่กรองไว้
+                  // กล่องนอกเป็น relative เพื่อวางปุ่มหัวใจทับการ์ด (ปุ่มอยู่นอก Link → กดแล้วไม่เปลี่ยนหน้า)
+                  <div key={`${model.Model_ID}-${model.VehicleTypeId ?? 0}`} className="relative">
+                  {/* กดการ์ด → ไปหน้ารุ่นรถ (สเปก, ความปลอดภัย, recall) พร้อมส่งปีที่กรองไว้ */}
                   <Link
-                    key={`${model.Model_ID}-${model.VehicleTypeId ?? 0}`}
                     to={`/makes/${makeId}/models/${encodeURIComponent(model.Model_Name)}${year !== null ? `?year=${year}` : ""}`}
-                    className="card text-left bg-base-100 border border-base-300 hover:border-primary/50 hover:shadow-md transition-all overflow-hidden cursor-pointer"
+                    className="card h-full text-left bg-base-100 border border-base-300 hover:border-primary/50 hover:shadow-md transition-all overflow-hidden cursor-pointer"
                   >
                     {/* รูปรุ่นจาก Wikipedia: กำลังโหลด → Skeleton, ไม่มีรูป → ไอคอนแทน */}
                     <figure className="h-36 bg-base-200">
@@ -314,6 +311,14 @@ function DetailPage() {
                       <span className="text-xs text-primary font-semibold mt-1">Specs, safety & recalls →</span>
                     </div>
                   </Link>
+                  {/* ปุ่มบันทึกรุ่นนี้ลงคอลเลกชัน (Zustand เก็บแค่ makeId + modelId) */}
+                  <SaveButton
+                    makeId={makeId}
+                    modelId={model.Model_ID}
+                    label={titleOf(model)}
+                    className="absolute top-2 right-2"
+                  />
+                  </div>
                 ))}
               </div>
             )}
