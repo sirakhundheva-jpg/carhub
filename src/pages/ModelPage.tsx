@@ -13,6 +13,7 @@ import {
   useSafetyVariants,
 } from "../hooks/useBuyerInfo";
 import BrandLogo from "../components/BrandLogo";
+import SaveButton from "../components/SaveButton";
 
 // ปีรุ่นที่จะเช็ก (ใหม่ → เก่า)
 const LAST_YEAR = new Date().getFullYear() + 1;
@@ -195,9 +196,12 @@ function ModelPage() {
           <div className="flex items-center gap-3">
             <BrandLogo makeId={makeId} name={makeName ?? model} className="w-12 h-12 text-base" />
             {makeName && (
-              <Link to={`/makes/${makeId}`} className="link link-hover text-base-content/70">
-                {makeName}
-              </Link>
+              <>
+                <Link to={`/makes/${makeId}`} className="link link-hover text-base-content/70">
+                  {makeName}
+                </Link>
+                <SaveButton makeId={makeId} makeName={makeName} />
+              </>
             )}
           </div>
           <h1 className="text-3xl md:text-4xl font-extrabold">

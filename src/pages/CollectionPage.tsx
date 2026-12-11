@@ -3,7 +3,11 @@ import { Link } from "react-router";
 import { useQueries } from "@tanstack/react-query";
 import { fetchMake } from "../api/vehicles";
 import { useItems } from "../hooks/useItems";
-import { getCarImage, getCarType } from "../lib/carMeta";
+import { useMakesPhotos, type MakePhoto } from "../hooks/useMakePhoto";
+import { getBrandInfo } from "../lib/brandLogos";
+import { VEHICLE_TYPES } from "../lib/vehicleTypes";
+import type { Make } from "../types/vehicle";
+import BrandLogo from "../components/BrandLogo";
 import SaveButton from "../components/SaveButton";
 import {
     useCollectionStore,
@@ -31,7 +35,30 @@ const VIEW_OPTIONS: { value: CollectionView; label: string }[] = [
     { value: "list", label: "รายการ" },
 ];
 
-function EntryCard({ entry, view }: { entry: Entry; view: CollectionView }) {
+// แปลงรหัสประเทศเป็นชื่อ เช่น "JP" → "Japan"
+const regionNames = new Intl.DisplayNames(["en"], { type: "region" });
+
+// ข้อมูลประกอบของแบรนด์ (ประเทศ · ปีก่อตั้ง) ถ้าไม่ใช่แบรนด์ที่รู้จัก → แสดง Make ID
+function brandLabel(id: number): string {
+    const brand = getBrandInfo(id);
+    if (!brand) {
+        return `Make ID #${id}`;
+    }
+    const parts = [brand.country ? regionNames.of(brand.country) : null, brand.founded ? `Founded ${brand.founded}` : null];
+    return parts.filter(Boolean).join(" · ") || `Make ID #${id}`;
+}
+
+function EntryCard({
+    entry,
+    view,
+    photo,
+    photoLoading,
+}: {
+    entry: Entry;
+    view: CollectionView;
+    photo: MakePhoto | undefined;
+    photoLoading: boolean;
+}) {
     const remove = useCollectionStore((s) => s.remove);
 
     if (entry.status === "loading") {
@@ -72,18 +99,19 @@ function EntryCard({ entry, view }: { entry: Entry; view: CollectionView }) {
     }
 
     const name = entry.name;
-    const carType = getCarType(name);
-    const image = getCarImage(name, entry.id);
+    // รูปรถจริงจาก Wikipedia (หาให้ทั้งหน้าในคำขอเดียว) ถ้าไม่เจอ → รูปประจำประเภทรถ
+    const image = photo?.photo ?? VEHICLE_TYPES[0].photo;
+    const info = brandLabel(entry.id);
 
     if (view === "list") {
         return (
             <div className="flex items-center gap-4 bg-base-100 border border-base-300 rounded-box p-3 hover:border-primary/50 transition-colors">
-                <img src={image} alt="" loading="lazy" className="h-14 w-20 rounded-lg object-cover shrink-0 bg-base-300" />
+                <BrandLogo makeId={entry.id} name={name} className="w-14 h-14 text-base" />
                 <div className="min-w-0 grow">
                     <p className="font-bold truncate" title={name}>{name}</p>
                     <div className="flex flex-wrap items-center gap-2 text-xs text-base-content/60">
                         <span className="font-mono">#{entry.id}</span>
-                        <span className="badge badge-secondary badge-soft badge-sm">{carType}</span>
+                        <span className="badge badge-secondary badge-soft badge-sm">{info}</span>
                     </div>
                 </div>
                 <Link to={`/makes/${entry.id}`} className="btn btn-primary btn-sm hidden sm:inline-flex">
@@ -104,21 +132,28 @@ function EntryCard({ entry, view }: { entry: Entry; view: CollectionView }) {
     return (
         <div className="card bg-base-100 border border-base-300 shadow-sm hover:shadow-lg transition-shadow overflow-hidden group">
             <figure className="relative h-40 w-full bg-base-300 overflow-hidden">
-                <img
-                    src={image}
-                    alt={name}
-                    loading="lazy"
-                    className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-                />
+                {photoLoading ? (
+                    <div className="skeleton w-full h-full rounded-none" />
+                ) : (
+                    <img
+                        src={image}
+                        alt={photo?.caption ?? name}
+                        loading="lazy"
+                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                    />
+                )}
                 <div className="absolute inset-0 bg-linear-to-t from-black/65 via-black/15 to-transparent" />
                 <SaveButton makeId={entry.id} makeName={name} className="absolute top-3 left-3" />
                 <span className="badge badge-neutral badge-sm font-mono absolute top-3 right-3">#{entry.id}</span>
-                <h2 className="absolute bottom-3 left-4 right-4 font-bold text-white line-clamp-1" title={name}>
-                    {name}
-                </h2>
+                <div className="absolute bottom-3 left-4 right-4 flex items-center gap-3">
+                    <BrandLogo makeId={entry.id} name={name} className="w-11 h-11 text-sm" />
+                    <h2 className="font-bold text-white line-clamp-1" title={name}>
+                        {name}
+                    </h2>
+                </div>
             </figure>
             <div className="card-body p-4 gap-3">
-                <span className="badge badge-secondary badge-soft badge-sm font-medium">{carType}</span>
+                <span className="badge badge-secondary badge-soft badge-sm font-medium">{info}</span>
                 <Link to={`/makes/${entry.id}`} className="btn btn-primary btn-sm w-full">
                     ดูรุ่นรถ →
                 </Link>
@@ -146,7 +181,7 @@ export default function CollectionPage() {
     const missingIds = makes.data || makes.isError ? ids.filter((id) => !makeMap.has(id)) : [];
     const fallbacks = useQueries({
         queries: missingIds.map((id) => ({
-            queryKey: ["makes", id],
+            queryKey: ["makes", "detail", id], // key เดียวกับ useItem → ใช้ cache ร่วมกับหน้า Detail
             queryFn: () => fetchMake(id),
             staleTime: 1000 * 60 * 60,
         })),
@@ -167,6 +202,12 @@ export default function CollectionPage() {
         }
         return { id, name: null, status: "loading" };
     });
+
+    // หารูปรถจริงของทุกยี่ห้อที่บันทึกไว้ (รวมเป็นคำขอ Wikipedia ครั้งเดียว เหมือนหน้า Items)
+    const photoMakes: Make[] = entries
+        .filter((e) => e.status === "ready" && e.name !== null)
+        .map((e) => ({ MakeId: e.id, MakeName: e.name ?? "", VehicleTypeId: 2, VehicleTypeName: "Passenger Car" }));
+    const photos = useMakesPhotos(photoMakes);
 
     const keyword = search.trim().toLowerCase();
     const visible = entries
@@ -293,7 +334,13 @@ export default function CollectionPage() {
                             }
                         >
                             {visible.map((e) => (
-                                <EntryCard key={e.id} entry={e} view={view} />
+                                <EntryCard
+                                    key={e.id}
+                                    entry={e}
+                                    view={view}
+                                    photo={photos.photos[e.id]}
+                                    photoLoading={photos.isLoading}
+                                />
                             ))}
                         </div>
                     )}

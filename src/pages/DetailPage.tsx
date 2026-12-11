@@ -5,6 +5,7 @@ import { useMakeModels } from "../hooks/useMakeModels";
 import { useModelPhotos } from "../hooks/useModelPhotos";
 import BrandInfoCard from "../components/BrandInfoCard";
 import BrandLogo from "../components/BrandLogo";
+import SaveButton from "../components/SaveButton";
 import { iconForTypeName, typeFromName } from "../lib/vehicleTypes";
 import type { Model } from "../types/vehicle";
 
@@ -167,6 +168,9 @@ function DetailPage() {
                 </div>
               </div>
 
+              <div className="flex flex-col items-stretch md:items-end gap-3 w-full md:w-auto">
+              {/* ปุ่มบันทึกยี่ห้อนี้ลงคอลเลกชัน (Zustand) */}
+              <SaveButton makeId={make.data.id} makeName={make.data.name} variant="full" className="btn-sm" />
               <div className="stats stats-horizontal bg-base-200 border border-base-300 w-full md:w-auto">
                 <div className="stat py-3 px-5">
                   <div className="stat-title text-xs">All models</div>
@@ -176,6 +180,7 @@ function DetailPage() {
                   <div className="stat-title text-xs">Vehicle types</div>
                   <div className="stat-value text-2xl">{make.data.vehicleTypes.length}</div>
                 </div>
+              </div>
               </div>
             </div>
           </section>

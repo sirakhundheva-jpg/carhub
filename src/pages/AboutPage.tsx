@@ -2,6 +2,7 @@ import { useState } from "react";
 
 interface Member {
     name: string;
+    nickname: string;
     studentId: string;
     photo: string;
     roles: string[];
@@ -10,21 +11,64 @@ interface Member {
 const MEMBERS: Member[] = [
     {
         name: "ธวัชชัย กองทุ่งมน",
+        nickname: "โช",
         studentId: "1680701412",
         photo: "/team/thawatchai.jpg",
         roles: ["Zustand + persist (เก็บแค่ ID + UI state)", "Collection Page", "About Page", "ตัดคลิป"],
     },
     {
         name: "อมีร่า หรีมหนก",
+        nickname: "เนีย",
         studentId: "1680701503",
-        photo: "/team/amera.jpg",
+        photo: "/team/amera.webp",
         roles: ["Items Page", "Detail Page (:id)", "Loading/Error + Retry", "Responsive", "รวมสไลด์ + ไฟล์ .json"],
     },
     {
         name: "ศิรคุณย์ ฐิตติรัตนวงศ์",
+        nickname: "เดวา",
         studentId: "1680702048",
-        photo: "/team/sirakhun.jpg",
+        photo: "/team/sirakhun.png",
         roles: ["Setup โปรเจกต์", "Types", "API + TanStack Query", "Router / Layout / Navbar", "Extended Page", "Deploy"],
+    },
+];
+
+interface Source {
+    name: string;
+    usedFor: string;
+    url: string;
+}
+
+// แหล่งข้อมูลทั้งหมดที่เว็บใช้ (API Attribution)
+const SOURCES: Source[] = [
+    {
+        name: "NHTSA vPIC API",
+        usedFor: "รายชื่อยี่ห้อ รุ่นรถ ประเภทรถ ขนาดตัวรถ และการถอดรหัส VIN (หน่วยงานความปลอดภัยการจราจรทางหลวง สหรัฐอเมริกา)",
+        url: "https://vpic.nhtsa.dot.gov/api/",
+    },
+    {
+        name: "NHTSA Safety Ratings, Recalls & Complaints API",
+        usedFor: "ดาวความปลอดภัยจากการชนทดสอบ ประวัติการเรียกคืนรถ (recall) และจำนวนเรื่องร้องเรียน ในหน้ารุ่นรถ",
+        url: "https://www.nhtsa.gov/nhtsa-datasets-and-apis",
+    },
+    {
+        name: "EPA fueleconomy.gov Web Services",
+        usedFor: "อัตราสิ้นเปลืองน้ำมัน เครื่องยนต์ เกียร์ ค่าน้ำมันต่อปี และ CO₂ ในหน้ารุ่นรถ",
+        url: "https://www.fueleconomy.gov/feg/ws/",
+    },
+    {
+        name: "Wikipedia API (MediaWiki) + Wikidata",
+        usedFor: "รูปรถของแต่ละรุ่น และคำอธิบายยี่ห้อ/รุ่นรถ พร้อมลิงก์ไปบทความ",
+        url: "https://www.mediawiki.org/wiki/API:Main_page",
+    },
+    {
+        name: "car-logos-dataset",
+        usedFor: "โลโก้ยี่ห้อรถ ประเทศ และปีที่ก่อตั้ง (จับคู่ด้วย Make ID ของ NHTSA)",
+        url: "https://github.com/filippofilip95/car-logos-dataset",
+    },
+    {
+        name: "Unsplash",
+        usedFor: "รูปประกอบประจำประเภทรถ ใช้เมื่อหารูปรุ่นจริงจาก Wikipedia ไม่เจอ",
+        url: "https://unsplash.com",
     },
 ];
 
@@ -73,6 +117,7 @@ export default function AboutPage() {
                                 <Avatar name={m.name} photo={m.photo} />
                                 <div>
                                     <h3 className="text-lg font-bold">{m.name}</h3>
+                                    <p className="text-base-content/70">ชื่อเล่น: {m.nickname}</p>
                                     <p className="font-mono text-sm text-base-content/60">รหัสนักศึกษา {m.studentId}</p>
                                 </div>
                                 <div className="w-full text-left border-t border-base-200 pt-3">
@@ -96,35 +141,16 @@ export default function AboutPage() {
                     ที่มาของข้อมูล (API Attribution)
                 </h2>
                 <div className="card bg-base-100 border border-base-300">
-                    <div className="card-body gap-4">
-                        <div>
-                            <p className="font-semibold">NHTSA vPIC API</p>
-                            <p className="text-sm text-base-content/70">
-                                ข้อมูลยี่ห้อรถ รุ่นรถ ประเภทรถ และการถอดรหัส VIN ทั้งหมดมาจาก vPIC (Vehicle Product Information
-                                Catalog) ของ National Highway Traffic Safety Administration (NHTSA) สหรัฐอเมริกา
-                            </p>
-                            <ul className="mt-2 space-y-1 text-sm">
-                                <li>
-                                    <a className="link link-primary" href="https://vpic.nhtsa.dot.gov/api/" target="_blank" rel="noreferrer">
-                                        เอกสาร API: vpic.nhtsa.dot.gov/api
-                                    </a>
-                                </li>
-                                <li>
-                                    <a className="link link-primary" href="https://vpic.nhtsa.dot.gov/api/Home/Index/LanguageExamples" target="_blank" rel="noreferrer">
-                                        ตัวอย่างการเรียกใช้ API
-                                    </a>
-                                </li>
-                            </ul>
-                        </div>
-                        <div className="border-t border-base-200 pt-4">
-                            <p className="font-semibold">Unsplash</p>
-                            <p className="text-sm text-base-content/70">
-                                รูปประกอบรถบนการ์ดและหน้ารายละเอียดมาจาก Unsplash (ไม่ใช่ข้อมูลจาก NHTSA)
-                            </p>
-                            <a className="link link-primary text-sm" href="https://unsplash.com" target="_blank" rel="noreferrer">
-                                unsplash.com
-                            </a>
-                        </div>
+                    <div className="card-body gap-0 divide-y divide-base-200">
+                        {SOURCES.map((src) => (
+                            <div key={src.name} className="py-4 first:pt-0 last:pb-0">
+                                <p className="font-semibold">{src.name}</p>
+                                <p className="text-sm text-base-content/70">{src.usedFor}</p>
+                                <a className="link link-primary text-sm" href={src.url} target="_blank" rel="noreferrer">
+                                    {src.url.replace("https://", "")}
+                                </a>
+                            </div>
+                        ))}
                     </div>
                 </div>
             </section>
