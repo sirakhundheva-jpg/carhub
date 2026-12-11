@@ -1,7 +1,8 @@
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router";
 import { useItem } from "../hooks/useItem";
 import { useMakeModels } from "../hooks/useMakeModels";
-import { brandHue, iconForTypeName } from "../lib/vehicleTypes";
+import BrandLogo from "../components/BrandLogo";
+import { iconForTypeName, typeFromName } from "../lib/vehicleTypes";
 import type { Model } from "../types/vehicle";
 
 // ตัวเลือกปีรุ่น: ตั้งแต่ 1995 ถึงปีหน้า (เรียงใหม่ → เก่า)
@@ -106,20 +107,18 @@ function DetailPage() {
         <>
           {/* ส่วนหัว: ชื่อยี่ห้อ + สถิติ */}
           <section className="rounded-3xl border border-base-300 bg-base-100 overflow-hidden shadow-sm">
-            <div
-              className="h-24 md:h-28"
-              style={{
-                background: `linear-gradient(135deg, hsl(${brandHue(make.data.name)} 65% 45%), hsl(${(brandHue(make.data.name) + 60) % 360} 65% 55%))`,
-              }}
-            ></div>
-            <div className="px-6 pb-6 -mt-10 flex flex-col md:flex-row md:items-end justify-between gap-6">
+            {/* รูปแบนเนอร์ตามประเภทรถที่เลือกอยู่ */}
+            <figure className="relative h-40 md:h-52">
+              <img
+                src={typeFromName(vehicleType ?? make.data.vehicleTypes[0]?.VehicleTypeName ?? null).photo}
+                alt=""
+                className="w-full h-full object-cover"
+              />
+              <div className="absolute inset-0 bg-linear-to-t from-base-100 via-black/30 to-transparent"></div>
+            </figure>
+            <div className="px-6 pb-6 -mt-12 relative flex flex-col md:flex-row md:items-end justify-between gap-6">
               <div className="flex items-end gap-4">
-                <div
-                  className="w-20 h-20 rounded-2xl text-white font-black text-3xl flex items-center justify-center shadow-lg border-4 border-base-100 shrink-0"
-                  style={{ backgroundColor: `hsl(${brandHue(make.data.name)} 65% 40%)` }}
-                >
-                  {make.data.name.slice(0, 2).toUpperCase()}
-                </div>
+                <BrandLogo makeId={make.data.id} name={make.data.name} className="w-20 h-20 text-3xl border-4 border-base-100" />
                 <div>
                   <span className="badge badge-neutral badge-sm font-mono mb-1">Make ID {make.data.id}</span>
                   <h1 className="text-2xl sm:text-3xl md:text-4xl font-extrabold">{make.data.name}</h1>
