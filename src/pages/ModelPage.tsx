@@ -210,9 +210,14 @@ function ModelPage() {
           </h1>
           {wiki.data?.description && <p className="text-base-content/60">{wiki.data.description}</p>}
           {/* บันทึกรถรุ่นนี้ลงคอลเลกชัน */}
-          {modelId !== null && <SaveButton makeId={makeId} modelId={modelId} label={title} variant="full" className="btn-sm" />}
-          <label className="form-control w-full max-w-xs">
-            <span className="label-text text-sm mb-1">Model year</span>
+          {modelId !== null && (
+            <div>
+              <SaveButton makeId={makeId} modelId={modelId} label={title} variant="full" className="btn-sm" />
+            </div>
+          )}
+          {/* เลือกปีรุ่น: ป้าย / ช่องเลือก / ข้อความสถานะ เรียงลงมาเป็นแนวตั้ง */}
+          <label className="flex flex-col gap-1.5 w-full max-w-xs pt-2">
+            <span className="text-sm font-medium">Model year</span>
             <select className="select" value={year} onChange={(e) => changeYear(e.target.value)} disabled={available.isLoading}>
               {yearChoices.map((y) => (
                 <option key={y} value={y}>
@@ -221,7 +226,7 @@ function ModelPage() {
               ))}
             </select>
             {/* บอกสถานะ: กำลังเช็กปี / มีข้อมูลกี่ปี / ไม่พบข้อมูล EPA เลย */}
-            <span className="text-xs text-base-content/60 mt-1 flex items-center gap-1">
+            <span className="text-xs text-base-content/60 flex items-center gap-1">
               {available.isLoading ? (
                 <>
                   <span className="loading loading-spinner loading-xs"></span> Checking which years have data...
