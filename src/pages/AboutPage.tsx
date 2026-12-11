@@ -5,6 +5,7 @@ interface Member {
     nickname: string;
     studentId: string;
     photo: string;
+    focus: string; // ตำแหน่งที่จะโชว์ในรูปวงกลม (object-position) เช่น "50% 10%" = เน้นด้านบน
     roles: string[];
 }
 
@@ -14,6 +15,7 @@ const MEMBERS: Member[] = [
         nickname: "โช",
         studentId: "1680701412",
         photo: "/team/thawatchai.jpg",
+        focus: "50% 10%",
         roles: ["Zustand + persist (เก็บแค่ ID + UI state)", "Collection Page", "About Page", "ตัดคลิป"],
     },
     {
@@ -21,6 +23,7 @@ const MEMBERS: Member[] = [
         nickname: "เนีย",
         studentId: "1680701503",
         photo: "/team/amera.webp",
+        focus: "50% 30%",
         roles: ["Items Page", "Detail Page (:id)", "Loading/Error + Retry", "Responsive", "รวมสไลด์ + ไฟล์ .json"],
     },
     {
@@ -28,6 +31,7 @@ const MEMBERS: Member[] = [
         nickname: "เดวา",
         studentId: "1680702048",
         photo: "/team/sirakhun.png",
+        focus: "50% 10%",
         roles: ["Setup โปรเจกต์", "Types", "API + TanStack Query", "Router / Layout / Navbar", "Extended Page", "Deploy"],
     },
 ];
@@ -72,7 +76,7 @@ const SOURCES: Source[] = [
     },
 ];
 
-function Avatar({ name, photo }: { name: string; photo: string }) {
+function Avatar({ name, photo, focus }: { name: string; photo: string; focus: string }) {
     const [failed, setFailed] = useState(false);
 
     if (failed) {
@@ -90,7 +94,14 @@ function Avatar({ name, photo }: { name: string; photo: string }) {
     return (
         <div className="avatar shrink-0">
             <div className="w-28 rounded-full ring ring-primary ring-offset-base-100 ring-offset-2">
-                <img src={photo} alt={`รูปของ ${name}`} loading="lazy" onError={() => setFailed(true)} className="object-cover" />
+                <img
+                    src={photo}
+                    alt={`รูปของ ${name}`}
+                    loading="lazy"
+                    onError={() => setFailed(true)}
+                    className="h-full w-full object-cover"
+                    style={{ objectPosition: focus }}
+                />
             </div>
         </div>
     );
@@ -114,7 +125,7 @@ export default function AboutPage() {
                     {MEMBERS.map((m) => (
                         <article key={m.studentId} className="card bg-base-100 border border-base-300 shadow-sm">
                             <div className="card-body items-center text-center gap-4">
-                                <Avatar name={m.name} photo={m.photo} />
+                                <Avatar name={m.name} photo={m.photo} focus={m.focus} />
                                 <div>
                                     <h3 className="text-lg font-bold">{m.name}</h3>
                                     <p className="text-base-content/70">ชื่อเล่น: {m.nickname}</p>
